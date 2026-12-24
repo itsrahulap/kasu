@@ -495,8 +495,9 @@ class _TrendPainter extends CustomPainter {
 }
 
 class NameWithIcon extends StatelessWidget {
-  const NameWithIcon({super.key, required this.controller, required this.icon, required this.color, required this.onIcon, this.enabled = true, this.check});
+  const NameWithIcon({super.key, required this.controller, required this.icon, required this.color, required this.onIcon, this.enabled = true, this.check, this.what = 'Category'});
   final String? Function(String)? check;
+  final String what;
   final TextEditingController controller;
   final int icon, color;
   final bool enabled;
@@ -519,17 +520,38 @@ class NameWithIcon extends StatelessWidget {
           label: 'Change icon and colour',
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => _IconPicker(icon, color, onIcon)),
-            child: IconTile(appIcons[icon], appColors[color], size: 56),
+            onTap: () async {
+              final picked = await showModalBottomSheet<(int, int)>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _IconPicker(what, icon, color));
+              if (picked != null) onIcon(picked.$1, picked.$2);
+            },
+            child: _DropTile(appIcons[icon], appColors[color], size: 56),
           ),
         ),
       ]);
 }
 
+class _DropTile extends StatelessWidget {
+  const _DropTile(this.icon, this.color, {required this.size});
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final big = Radius.circular(size * 0.38);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.only(topLeft: big, topRight: big, bottomLeft: big, bottomRight: Radius.circular(size * 0.1))),
+      child: Icon(icon, color: Colors.white, size: size * 0.55),
+    );
+  }
+}
+
 class _IconPicker extends StatefulWidget {
-  const _IconPicker(this.icon, this.color, this.onPick);
+  const _IconPicker(this.what, this.icon, this.color);
+  final String what;
   final int icon, color;
-  final void Function(int icon, int color) onPick;
   @override
   State<_IconPicker> createState() => _IconPickerState();
 }
@@ -537,48 +559,94 @@ class _IconPicker extends StatefulWidget {
 class _IconPickerState extends State<_IconPicker> {
   late var _icon = widget.icon;
   late var _color = widget.color;
+  final _colors = ScrollController();
 
-  void _pick({int? icon, int? color}) {
-    setState(() {
-      _icon = icon ?? _icon;
-      _color = color ?? _color;
+  @override
+  void initState() {
+    super.initState();
+    final column = pickerColors.indexOf(appColors[_color]) ~/ 3;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (column > 0 && _colors.hasClients) _colors.jumpTo((column * 48.0 - 96).clamp(0.0, _colors.position.maxScrollExtent));
     });
-    widget.onPick(_icon, _color);
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-        child: SizedBox(
-          height: 420,
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            Center(child: IconTile(appIcons[_icon], appColors[_color], size: 56)),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 144,
-              child: GridView.count(
-                crossAxisCount: 3,
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (var i = 0; i < appColors.length; i++)
-                    IconButton(
-                      tooltip: 'Colour ${i + 1}',
-                      onPressed: () => _pick(color: i),
-                      icon: CircleAvatar(radius: 16, backgroundColor: appColors[i], child: i == _color ? const Icon(Icons.check, size: 18, color: Colors.white) : null),
-                    ),
-                ],
-              ),
-            ),
-            const Divider(),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (var i = 0; i < appIcons.length; i++)
-                IconButton(
-                  tooltip: 'Icon ${i + 1}',
-                  isSelected: i == _icon,
-                  onPressed: () => _pick(icon: i),
-                  icon: IconTile(appIcons[i], i == _icon ? appColors[_color] : Theme.of(context).colorScheme.outline, size: 40),
-                ),
-            ]),
+  void dispose() {
+    _colors.dispose();
+    super.dispose();
+  }
+
+  Widget _swatch(Color color) {
+    final selected = color == appColors[_color];
+    return IconButton(
+      tooltip: 'Colour ${pickerColors.indexOf(color) + 1}',
+      isSelected: selected,
+      padding: EdgeInsets.zero,
+      onPressed: () => setState(() => _color = appColors.indexOf(color)),
+      icon: CircleAvatar(radius: selected ? 21 : 18, backgroundColor: color, child: selected ? const Icon(Icons.check_rounded, size: 20, color: Colors.white) : null),
+    );
+  }
+
+  Widget _choice(IconData data) {
+    final index = appIcons.indexOf(data);
+    return IconButton(
+      tooltip: 'Icon ${index + 1}',
+      isSelected: index == _icon,
+      style: IconButton.styleFrom(backgroundColor: index == _icon ? Theme.of(context).colorScheme.surfaceContainerHighest : null),
+      onPressed: () => setState(() => _icon = index),
+      icon: Icon(data, color: Theme.of(context).colorScheme.onSurface),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final head = Column(mainAxisSize: MainAxisSize.min, children: [
+      const SizedBox(height: 12),
+      _DropTile(appIcons[_icon], appColors[_color], size: 64),
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 144,
+        child: GridView.count(
+          controller: _colors,
+          crossAxisCount: 3,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          children: [for (final c in pickerColors) _swatch(c)],
+        ),
+      ),
+    ]);
+    return LayoutBuilder(builder: (context, box) {
+      final pinned = box.maxHeight >= 500;
+      return Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: Row(children: [
+            IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
+            Expanded(child: Text('${widget.what} icon', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20))),
+            const SizedBox(width: 48),
           ]),
         ),
-      );
+        if (pinned) head,
+        Expanded(
+          child: CustomScrollView(slivers: [
+            if (!pinned) SliverToBoxAdapter(child: head),
+            for (final (name, icons) in iconGroups) ...[
+              SliverToBoxAdapter(
+                child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: muted))),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                sliver: SliverGrid.extent(maxCrossAxisExtent: 48, children: [for (final i in icons) _choice(i)]),
+              ),
+            ],
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+          child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context, (_icon, _color)), child: const Text('Save'))),
+        ),
+      ]);
+    });
+  }
 }

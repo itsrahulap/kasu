@@ -408,11 +408,14 @@ class Store extends ChangeNotifier {
       for (final b in data.budgets) {
         final held = mine.where((x) => x.id == b.id).firstOrNull;
         final same = mine.where((x) => x.name == b.name).toList();
-        if ((held != null && !_untouched(held)) || same.any((x) => !_untouched(x))) continue;
+        final stock = defaultBudgets().where((d) => d.id == b.id).firstOrNull;
+        final edited = held != null && !_untouched(held);
+        final clash = edited && stock != null && held.name == stock.name && b.name != stock.name;
+        if ((edited && !clash) || same.any((x) => !_untouched(x))) continue;
         for (final x in same.where((x) => x.id != b.id)) {
           await deleteBudget(x.id);
         }
-        await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, end: b.end, accounts: {for (final a in b.accounts) ?ids[a]}, categories: b.categories));
+        await saveBudget(Budget(id: clash ? newId() : b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, end: b.end, accounts: {for (final a in b.accounts) ?ids[a]}, categories: b.categories));
       }
     });
     return added;

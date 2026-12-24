@@ -272,6 +272,7 @@ class _AccountFormState extends State<_AccountForm> {
           ),
           const SizedBox(height: 16),
           NameWithIcon(
+            what: 'Account',
             controller: _name,
             icon: _icon,
             color: _color,

@@ -87,6 +87,7 @@ class _SubFormState extends State<_SubForm> {
                 Text(widget.name.isEmpty ? 'New subcategory' : 'Edit subcategory', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20)),
                 const SizedBox(height: 16),
                 NameWithIcon(
+                  what: 'Subcategory',
                   controller: _name,
                   icon: _icon,
                   color: _color,

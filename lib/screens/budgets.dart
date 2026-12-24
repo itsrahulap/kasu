@@ -266,7 +266,7 @@ class _BudgetFormState extends State<_BudgetForm> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            NameWithIcon(controller: _name, icon: _icon, color: _color, onIcon: (i, c) => setState(() {
+            NameWithIcon(what: 'Budget', controller: _name, icon: _icon, color: _color, onIcon: (i, c) => setState(() {
                   _icon = i;
                   _color = c;
                 })),

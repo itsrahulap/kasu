@@ -68,3 +68,17 @@ Every kind of build uses the number after `+` in `pubspec.yaml` as its version c
 - [Architecture and money rules](docs/ARCHITECTURE.md)
 - [Design notes](DESIGN.md)
 - [Build plan](docs/superpowers/plans/2026-12-23-hisab-app.md)
+
+## Releases
+
+Every push to `main` runs the tests, builds Android and iOS, and publishes a GitHub release `v<major.minor>.<run number>`. Pull requests run the tests and builds without releasing. To start a new major or minor version, change `version:` in `pubspec.yaml`.
+
+Before the first release, store the key that signed the installed app, so that new APKs install over it:
+
+```sh
+base64 -i ~/.android/debug.keystore | gh secret set ANDROID_KEYSTORE_BASE64 -R rahul-aot/kasu
+```
+
+Keep a copy of that keystore. Without it, updating means uninstalling the app and losing its data unless it is exported first.
+
+The iOS file is unsigned and cannot be installed until it is signed with an Apple developer account.
