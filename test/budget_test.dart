@@ -39,6 +39,21 @@ void main() {
     expect(store.categoryUsed(TxnKind.expense, 'Food'), true);
   });
 
+  test('unknown and deleted categories fall back to Other', () async {
+    final store = Store();
+    final count = expenseCategories.length;
+    await store.importAll(const [], [spend('a', 'Nope', 'x', 1, DateTime(2026, 12, 1)), spend('a', 'food & drinks', 'Nope', 2, DateTime(2026, 12, 2))]);
+    expect([for (final t in store.txns) (t.category, t.sub)], [('Food & Drinks', ''), ('Other', '')]);
+    expect(expenseCategories.length, count);
+
+    await store.saveBudget(Budget(id: 'x', name: 'x', limit: 1, categories: {'Food & Drinks', 'Split'}));
+    await store.deleteCategory(TxnKind.expense, expenseCategories.indexWhere((c) => c.name == 'Split'));
+    expect(store.budgets.single.categories, {'Food & Drinks'});
+    await store.deleteCategory(TxnKind.expense, 0);
+    expect(store.txns.every((t) => t.category == 'Other'), true);
+    expect(store.budgets.single.categories, {'Other'});
+  });
+
   test('subcategory style falls back to the parent and survives json', () {
     const c = Category('Food', 0, 1, ['Tea', 'Meals'], {'Tea': [20, 9]});
     final back = Category.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, Object?>);

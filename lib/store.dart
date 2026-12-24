@@ -94,8 +94,18 @@ class Store extends ChangeNotifier {
     return true;
   }
 
+  Txn _matched(Txn t, List<Category> expense, List<Category> income) {
+    if (t.kind == TxnKind.transfer) return t;
+    bool same(String a, String b) => a.trim().toLowerCase() == b.trim().toLowerCase();
+    final found = (t.kind == TxnKind.income ? income : expense).where((c) => same(c.name, t.category)).firstOrNull;
+    final category = found?.name ?? 'Other';
+    final sub = found?.subs.where((s) => same(s, t.sub)).firstOrNull ?? '';
+    if (category == t.category && sub == t.sub) return t;
+    return Txn(id: t.id, kind: t.kind, amount: t.amount, date: t.date, accountId: t.accountId, toAccountId: t.toAccountId, category: category, sub: sub, note: t.note, salary: t.salary);
+  }
+
   Future<int> importAll(List<Account> accounts, List<Txn> txns) async {
-    final fresh = txns.where((t) => !_txns.containsKey(t.id)).toList();
+    final fresh = [for (final t in txns) if (!_txns.containsKey(t.id)) _matched(t, expenseCategories, incomeCategories)];
     final needed = {for (final t in fresh) ...[t.accountId, t.toAccountId]};
     final batch = _db?.batch();
     void put(String kind, String id, Map<String, Object?> json) =>
@@ -114,26 +124,20 @@ class Store extends ChangeNotifier {
     for (final t in fresh) {
       _txns[t.id] = t;
     }
-    final added = _addCategoriesOf(fresh);
-    if (added) await _saveCategories();
     notifyListeners();
     return fresh.length;
   }
 
-  bool _addCategoriesOf(Iterable<Txn> txns) {
-    var added = false;
+  void _addCategoriesOf(Iterable<Txn> txns) {
     for (final t in txns.where((t) => t.kind != TxnKind.transfer)) {
       final list = categoriesOf(t.kind);
       final i = list.indexWhere((c) => c.name == t.category);
       if (i < 0) {
         list.add(Category(t.category, 5, 5, [if (t.sub.isNotEmpty) t.sub]));
-        added = true;
       } else if (t.sub.isNotEmpty && !list[i].subs.contains(t.sub)) {
         list[i] = list[i].copyWith(subs: [...list[i].subs, t.sub]);
-        added = true;
       }
     }
-    return added;
   }
 
   List<Category> categoriesOf(TxnKind kind) => kind == TxnKind.income ? incomeCategories : expenseCategories;
@@ -180,13 +184,35 @@ class Store extends ChangeNotifier {
           if (entry.split('/') case [final category, final sub]) _entry(change(category, sub)) else change(entry, '').$1
       };
       if (next.length == b.categories.length && next.containsAll(b.categories)) continue;
-      await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, end: b.end, accounts: b.accounts, categories: next));
+      await saveBudget(b.withCategories(next));
     }
   }
 
-  Future<void> deleteCategory(TxnKind kind, int index) {
-    categoriesOf(kind).removeAt(index);
-    return _saveCategories();
+  Future<void> deleteCategory(TxnKind kind, int index) async {
+    final name = categoriesOf(kind).removeAt(index).name;
+    await _moveAway(kind, (category, sub) => category == name, ('Other', ''));
+    await _saveCategories();
+  }
+
+  Future<void> deleteSub(TxnKind kind, int index, String name) async {
+    final list = categoriesOf(kind);
+    final parent = list[index].name;
+    list[index] = list[index].copyWith(subs: [...list[index].subs]..remove(name), styles: {...list[index].styles}..remove(name));
+    await _moveAway(kind, (category, sub) => category == parent && sub == name, (parent, ''));
+    await _saveCategories();
+  }
+
+  Future<void> _moveAway(TxnKind kind, bool Function(String category, String sub) gone, (String, String) to) async {
+    if (kind == TxnKind.expense && !_txns.values.any((t) => t.kind == kind && gone(t.category, t.sub))) {
+      for (final b in _budgets.values.toList()) {
+        final rest = {
+          for (final entry in b.categories)
+            if (!gone(entry.split('/').first, entry.contains('/') ? entry.split('/').last : '')) entry
+        };
+        if (rest.isNotEmpty && rest.length < b.categories.length) await saveBudget(b.withCategories(rest));
+      }
+    }
+    await _recategorize(kind, (category, sub) => gone(category, sub) ? to : (category, sub));
   }
 
   Future<void> moveCategory(TxnKind kind, int index, int by) {
@@ -242,6 +268,15 @@ class Store extends ChangeNotifier {
     return _put('setting', 'home', {'order': homeOrder, 'hidden': homeHidden.toList(), 'accounts': balanceAccounts.toList()});
   }
 
+  List<Category> _merged(List<Category> from, List<Category> mine) => [
+        for (final c in from)
+          if (mine.where((m) => m.name == c.name).firstOrNull case final old?)
+            c.copyWith(subs: {...c.subs, ...old.subs}.toList(), styles: {...old.styles, ...c.styles})
+          else
+            c,
+        ...mine.where((m) => !from.any((c) => c.name == m.name)),
+      ];
+
   Future<int> importKosh(KoshData data) async {
     final ids = <String, String>{};
     for (final a in data.accounts) {
@@ -267,10 +302,9 @@ class Store extends ChangeNotifier {
       }
       fresh.add(Txn(id: t.id, kind: t.kind, amount: t.amount, date: t.date, accountId: from, toAccountId: ids[t.toAccountId], category: t.category, sub: t.sub, note: t.note, salary: t.salary));
     }
-    expenseCategories = [...data.expense];
-    incomeCategories = [...data.income];
+    expenseCategories = _merged(data.expense, expenseCategories);
+    incomeCategories = _merged(data.income, incomeCategories);
     final added = await importAll(const [], fresh);
-    _addCategoriesOf(_txns.values);
     await _saveCategories();
     for (final b in data.budgets) {
       for (final same in _budgets.values.where((x) => x.name == b.name && x.id != b.id).toList()) {
@@ -333,7 +367,7 @@ class Store extends ChangeNotifier {
     for (final a in accounts) {
       put('account', (_accounts[a.id] = a).id, a.toJson());
     }
-    for (final t in txns) {
+    for (final t in [for (final t in txns) _matched(t, expense, income)]) {
       put('txn', (_txns[t.id] = t).id, t.toJson());
     }
     for (final b in bills) {

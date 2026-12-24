@@ -128,7 +128,23 @@ class _CategoryFormState extends State<_CategoryForm> {
     super.dispose();
   }
 
-  Category get _current => widget.index == null ? _draft : StoreScope.of(context).categoriesOf(_kind)[widget.index!];
+  var _gone = false;
+
+  Category get _current => _gone ? _old : widget.index == null ? _draft : StoreScope.of(context).categoriesOf(_kind)[widget.index!];
+
+  Future<bool> _confirm(String name) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Delete $name?'),
+          content: const Text('It is in use. Its entries and budgets will move to Other.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          ],
+        ),
+      ) ??
+      false;
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
@@ -146,10 +162,9 @@ class _CategoryFormState extends State<_CategoryForm> {
 
   Future<void> _delete() async {
     final store = StoreScope.of(context);
-    if (store.categoryUsed(_kind, _old.name)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This category is in use and cannot be deleted.')));
-      return;
-    }
+    if (store.categoryUsed(_kind, _old.name) && !await _confirm(_old.name)) return;
+    if (!mounted) return;
+    _gone = true;
     Navigator.pop(context);
     await store.deleteCategory(_kind, widget.index!);
   }
@@ -179,17 +194,27 @@ class _CategoryFormState extends State<_CategoryForm> {
   }
 
   Future<void> _deleteSub(String sub) async {
-    Category without(Category c) => c.copyWith(subs: [...c.subs]..remove(sub), styles: {...c.styles}..remove(sub));
     if (widget.index == null) {
-      setState(() => _draft = without(_draft));
+      setState(() => _draft = _draft.copyWith(subs: [..._draft.subs]..remove(sub), styles: {..._draft.styles}..remove(sub)));
       return;
     }
     final store = StoreScope.of(context);
-    if (store.categoryUsed(_kind, _current.name, sub)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This subcategory is in use and cannot be deleted.')));
-      return;
+    final parent = _current.name;
+    if (store.categoryUsed(_kind, parent, sub)) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Delete $sub?'),
+          content: Text('It is in use. Its entries will stay under $parent with no subcategory.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
     }
-    await store.saveCategory(_kind, widget.index, without(_current));
+    await store.deleteSub(_kind, widget.index!, sub);
   }
 
   @override

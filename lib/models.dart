@@ -106,6 +106,9 @@ class Budget {
   final DateTime? end;
   final Set<String> accounts, categories;
 
+  Budget withCategories(Set<String> next) =>
+      Budget(id: id, name: name, limit: limit, icon: icon, color: color, period: period, every: every, start: start, end: end, accounts: accounts, categories: next);
+
   Map<String, Object?> toJson() => {'id': id, 'name': name, 'limit': limit, 'icon': icon, 'color': color, 'period': period.name, 'every': every, 'start': _day(start), 'end': end == null ? null : _day(end!), 'accounts': [...accounts], 'categories': [...categories]};
   factory Budget.fromJson(Map<String, Object?> j) {
     final limit = j['limit'] as int;
@@ -144,25 +147,27 @@ class Category {
 }
 
 const defaultExpenseCategories = [
-  Category('Food & Drinks', 0, 1, ['Daily Food', 'Groceries', 'Delivery', 'Restaurant', 'Snacks']),
-  Category('Housing', 1, 0, ['Rent', 'Maintenance']),
-  Category('Shopping', 2, 2, ['Online', 'Clothes', 'Electronics']),
-  Category('Transport', 22, 3, ['Fuel', 'Auto', 'Taxi', 'Public', 'Long Distance']),
-  Category('Bills', 4, 4, ['Electricity', 'Internet', 'Recharge', 'Water', 'Healthcare', 'Subscriptions']),
+  Category('Food & Drinks', 0, 1, ['Restaurant', 'Daily Food', 'Groceries', 'Delivery'], {'Restaurant': [36, 10], 'Daily Food': [37, 16], 'Groceries': [38, 7], 'Delivery': [39, 0]}),
+  Category('Split', 11, 17),
+  Category('Transport', 22, 14, ['Taxi', 'Long Distance', 'Public'], {'Taxi': [40, 9], 'Long Distance': [41, 3], 'Public': [22, 10]}),
+  Category('Shopping', 2, 2, ['Clothing', 'Electronics'], {'Clothing': [32, 6], 'Electronics': [28, 9]}),
+  Category('Housing', 1, 0, ['Rent'], {'Rent': [42, 7]}),
+  Category('Bills', 4, 32, ['Healthcare', 'Taxes', 'Recharge', 'Electricity', 'Subscriptions', 'Internet'],
+      {'Healthcare': [46, 1], 'Taxes': [47, 5], 'Recharge': [44, 0], 'Electricity': [30, 16], 'Subscriptions': [8, 9], 'Internet': [45, 10]}),
+  Category('Vehicle', 3, 19, ['Fuel'], {'Fuel': [48, 1]}),
+  Category('Savings', 50, 13),
+  Category('Leisure', 8, 2, ['Entertainment', 'Vacations', 'Hobbies'], {'Entertainment': [51, 10], 'Vacations': [53, 9], 'Hobbies': [52, 2]}),
   Category('Family', 6, 7),
-  Category('Giving', 7, 8, ['Home', 'Family', 'Friends']),
-  Category('Leisure', 8, 9, ['Entertainment', 'Hobbies', 'Vacations']),
-  Category('Vehicle', 3, 10, ['Fuel']),
-  Category('Savings', 10, 11),
-  Category('Split', 11, 12),
+  Category('Giving', 7, 7, ['Home', 'Family', 'Friends', 'Monu', 'Splits', 'Long time'],
+      {'Home': [11, 17], 'Family': [1, 21], 'Friends': [54, 7], 'Monu': [50, 8], 'Splits': [55, 16], 'Long time': [56, 17]}),
   Category('Other', 5, 5),
 ];
 
 const defaultIncomeCategories = [
-  Category('Salary', 12, 6),
-  Category('Credit Card', 13, 10, ['Ruppey', 'EMI']),
-  Category('Gifts', 14, 7),
   Category('Other', 5, 5),
+  Category('Salary', 16, 27),
+  Category('Credit Card', 17, 25, ['Ruppey', 'EMI']),
+  Category('Gifts', 14, 31),
 ];
 
 List<Category> expenseCategories = [...defaultExpenseCategories];

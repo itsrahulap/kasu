@@ -6,6 +6,7 @@ void main() {
   test('a backup restores into a fresh app once', () async {
     final old = Store();
     await old.saveAccount(Account(id: 'a', name: 'Cash', type: AccountType.cash, opening: 500));
+    await old.saveCategory(TxnKind.expense, null, const Category('Food', 0, 1));
     await old.importAll(const [], [Txn(id: 't', kind: TxnKind.expense, amount: 100, date: DateTime(2026, 12, 1), accountId: 'a', category: 'Food')]);
     await old.saveBudget(Budget(id: 'b', name: 'Trip', limit: 900, period: Period.once, end: DateTime(2030, 12, 31), categories: {'Food'}));
 
