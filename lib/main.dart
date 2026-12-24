@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import 'home_widgets.dart';
 import 'kosh.dart';
-import 'models.dart';
 import 'screens/add_txn.dart';
 import 'screens/analytics.dart';
 import 'screens/budgets.dart';
@@ -72,12 +71,7 @@ class _ShellState extends State<Shell> {
       return;
     }
     if (!mounted) return;
-    switch (action) {
-      case 'expense' || 'income' || 'transfer':
-        await showAddTxn(context, kind: TxnKind.values.byName(action!));
-      case 'budgets':
-        await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BudgetsScreen()));
-    }
+    if (action == 'budgets') await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BudgetsScreen()));
   }
 
   @override

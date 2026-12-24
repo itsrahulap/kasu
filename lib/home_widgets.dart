@@ -17,6 +17,7 @@ Map<String, String> widgetData(Store store, DateTime now) {
   final budgets = store.budgets.take(3).toList();
   return {
     'balance': money(totalBalance(accounts, txns)),
+    'spark': balanceSeries(accounts, txns, DateTime(today.year, today.month, today.day - 29), today).map((p) => p.$2).join(','),
     'month': '${monthNames[today.month - 1]} ${today.year}',
     'spent': money(sumOf(month, TxnKind.expense)),
     'income': money(sumOf(month, TxnKind.income)),
