@@ -24,7 +24,7 @@ int _iconIndex(Object? name) {
 KoshData readKosh(String source) {
   try {
     final j = jsonDecode(source) as Map<String, Object?>;
-    if (j['format'] != 'wallet-backup') throw const FormatException('This is not a Kosh backup');
+    if (j['format'] != 'wallet-backup') throw const FormatException('This is not a supported backup file');
     List<Map<String, Object?>> rows(String key) => (j[key] as List).cast<Map<String, Object?>>();
 
     final accounts = <int, Account>{};
@@ -97,6 +97,6 @@ KoshData readKosh(String source) {
   } on FormatException {
     rethrow;
   } catch (_) {
-    throw const FormatException('This Kosh backup could not be read');
+    throw const FormatException('This backup file could not be read');
   }
 }

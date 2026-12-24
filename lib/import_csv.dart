@@ -46,7 +46,7 @@ List<List<String>> parseCsv(String source) {
   final rows = parseCsv(source);
   const columns = ['Date', 'Transaction', 'Account', 'Amount_INR', 'Category', 'Subcategory', 'Note'];
   final header = rows.isEmpty ? <String>[] : rows.first;
-  if (columns.any((c) => !header.contains(c))) throw const FormatException('This is not a TrackWallet export');
+  if (columns.any((c) => !header.contains(c))) throw const FormatException('This CSV file is not in a supported format');
 
   final byName = {for (final a in existing) a.name.toLowerCase(): a};
   final used = <String, Account>{};

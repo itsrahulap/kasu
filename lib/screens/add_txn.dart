@@ -36,7 +36,7 @@ Future<void> showAddTxn(BuildContext context, {Txn? edit, TxnKind kind = TxnKind
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (_) => _AddSheet(edit: edit, kind: kind, accountId: accountId, toAccountId: toAccountId, amount: amount, salary: salary, category: category, date: date),
     );
 
@@ -151,37 +151,27 @@ class _AddSheetState extends State<_AddSheet> {
 
   void _shift(int days) => setState(() => _date = DateTime(_date.year, _date.month, _date.day + days, _date.hour, _date.minute));
 
-  Widget _chips(List<Widget> children) => SizedBox(
-        height: 52,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          itemCount: children.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (_, i) => Center(child: children[i]),
-        ),
-      );
-
-  Widget _chip(String label, IconData icon, Color color, bool selected, VoidCallback onTap, [String? note]) {
+  Widget _chip(String label, Widget leading, Color color, bool selected, VoidCallback onTap, {double height = 36, String? note, Color? ink}) {
     final scheme = Theme.of(context).colorScheme;
-    final ink = selected ? Colors.white : scheme.onSurface;
+    final radius = BorderRadius.circular(note != null ? 12 : height / 2);
     return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? color : scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(12),
+        color: selected ? color.withValues(alpha: 0.18) : scheme.secondaryContainer,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: selected ? BorderSide(color: color, width: 1.5) : BorderSide.none),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: radius,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+          child: Container(
+            height: height,
+            padding: EdgeInsets.only(left: note != null ? 8 : 4, right: 14),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconTile(icon, selected ? Colors.white24 : color, size: 28),
-              const SizedBox(width: 8),
+              leading,
+              SizedBox(width: note != null ? 10 : 8),
               Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: TextStyle(color: ink, height: 1.1)),
-                if (note != null) Text(note, style: TextStyle(fontSize: 11, color: ink, height: 1.1)),
+                Text(label, style: TextStyle(fontSize: height < 36 ? 12 : 14, fontWeight: note != null ? FontWeight.w500 : null, color: ink ?? scheme.onSurface)),
+                if (note != null) Text(note, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
               ]),
             ]),
           ),
@@ -190,45 +180,58 @@ class _AddSheetState extends State<_AddSheet> {
     );
   }
 
-  Widget _accountChips(List<Account> accounts, List<Txn> txns, String? selected, ValueChanged<String> onPick) => _chips([
-        for (final a in accounts) _chip(a.name, iconOfAccount(a), colorOfAccount(a), a.id == selected, () => setState(() => onPick(a.id)), money(balanceOf(a, txns))),
-      ]);
+  Widget _accountChips(List<Account> accounts, List<Txn> txns, String? selected, ValueChanged<String> onPick) => _ChipRow(
+        height: 56,
+        selected: accounts.indexWhere((a) => a.id == selected),
+        children: [
+          for (final a in accounts)
+            _chip(a.name, IconTile(iconOfAccount(a), colorOfAccount(a), size: 28), colorOfAccount(a), a.id == selected, () => setState(() => onPick(a.id)),
+                height: 48, note: money(balanceOf(a, txns))),
+        ],
+      );
 
-  Widget _key(Widget child, String label, VoidCallback onTap, {int flex = 1, Color? color}) => Expanded(
+  Widget _key(Widget child, String label, VoidCallback onTap, {int flex = 1}) => Expanded(
         flex: flex,
         child: Semantics(
           button: true,
           label: label,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Material(
-              color: color ?? Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(borderRadius: BorderRadius.circular(16), onTap: onTap, child: Center(child: child)),
-            ),
-          ),
+          child: InkWell(borderRadius: BorderRadius.circular(12), onTap: onTap, child: Center(child: child)),
         ),
       );
 
   Widget _keypad(List<Account> accounts) {
     final theme = Theme.of(context);
-    Widget k(String key, [String? label]) => _key(Text(label ?? key, style: const TextStyle(fontSize: 24)), label ?? key, () => _press(key));
-    Widget col(List<Widget> keys) => Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: keys));
-    return Container(
-      height: 240,
-      padding: const EdgeInsets.all(8),
+    final muted = theme.colorScheme.onSurfaceVariant;
+    Widget k(String key, [String? label]) => _key(Text(label ?? key, style: TextStyle(fontSize: 22, color: muted)), label ?? key, () => _press(key));
+    Widget col(List<Widget> keys, [int flex = 10]) => Expanded(flex: flex, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: keys));
+    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    return Material(
       color: theme.cardTheme.color,
-      child: Row(children: [
-        col([k('÷'), k('×'), k('-', '−'), k('+')]),
-        col([k('7'), k('4'), k('1'), _key(const Icon(Icons.delete_outline), 'Clear', () => _press('clear'))]),
-        col([k('8'), k('5'), k('2'), k('0')]),
-        col([k('9'), k('6'), k('3'), k('.')]),
-        col([
-          _key(const Icon(Icons.backspace_outlined), 'Backspace', () => _press('back')),
-          widget.edit == null ? const Spacer() : _key(Icon(Icons.delete_forever, color: expenseColor(context)), 'Delete transaction', _delete),
-          _key(Icon(Icons.check, size: 30, color: theme.colorScheme.onPrimary), 'Save', () => _save(accounts), flex: 2, color: theme.colorScheme.primary),
-        ]),
-      ]),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(5, 5, 5, 5 + inset),
+        child: SizedBox(
+          height: 240,
+          child: Row(children: [
+            col([k('÷'), k('×'), k('-', '−'), k('+')], 9),
+            col([
+              k('7'),
+              k('4'),
+              k('1'),
+              widget.edit == null
+                  ? _key(Icon(Icons.delete_rounded, color: muted), 'Clear', () => _press('clear'))
+                  : _key(Icon(Icons.delete_rounded, color: expenseColor(context)), 'Delete transaction', _delete),
+            ]),
+            col([k('8'), k('5'), k('2'), k('0')]),
+            col([k('9'), k('6'), k('3'), k('.')]),
+            col([
+              _key(const Icon(Icons.backspace_rounded), 'Backspace', () => _press('back')),
+              const Spacer(),
+              _key(Icon(Icons.check_rounded, size: 30, color: muted), 'Save', () => _save(accounts), flex: 2),
+            ], 9),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -237,7 +240,9 @@ class _AddSheetState extends State<_AddSheet> {
     final store = StoreScope.of(context);
     final accounts = store.accounts;
     final txns = store.txns;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurfaceVariant;
+    final plain = TextButton.styleFrom(foregroundColor: scheme.onSurface, textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500));
     _from ??= accounts.where((a) => a.type != AccountType.card).firstOrNull?.id ?? accounts.firstOrNull?.id;
     final categories = _kind == TxnKind.income ? incomeCategories : expenseCategories;
     if (!categories.any((c) => c.name == _category)) {
@@ -256,67 +261,86 @@ class _AddSheetState extends State<_AddSheet> {
           child: SingleChildScrollView(
             child: Column(children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<TxnKind>(
-                    segments: const [
-                      ButtonSegment(value: TxnKind.income, label: Text('Income')),
-                      ButtonSegment(value: TxnKind.expense, label: Text('Expense')),
-                      ButtonSegment(value: TxnKind.transfer, label: Text('Transfer')),
-                    ],
-                    selected: {_kind},
-                    onSelectionChanged: (s) => setState(() => _kind = s.first),
-                  ),
-                ),
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                child: Row(spacing: 8, children: [
+                  for (final (kind, label) in const [(TxnKind.income, 'Income'), (TxnKind.expense, 'Expense'), (TxnKind.transfer, 'Transfer')])
+                    Expanded(
+                      child: Semantics(
+                        selected: kind == _kind,
+                        button: true,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => setState(() => _kind = kind),
+                          child: Container(
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: kind == _kind ? scheme.secondaryContainer : null, borderRadius: BorderRadius.circular(20)),
+                            child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
               ),
-              Row(children: [
-                IconButton(tooltip: 'Previous day', onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
-                Expanded(
-                  child: TextButton.icon(
-                    onPressed: _pickDate,
-                    icon: const Icon(Icons.calendar_month_outlined, size: 20),
-                    label: Text('${weekdayNames[_date.weekday - 1].substring(0, 3)}, ${shortDate(_date)}'),
-                  ),
-                ),
-                FilledButton.tonalIcon(onPressed: _pickTime, icon: const Icon(Icons.schedule, size: 18), label: Text(clock(_date))),
-                IconButton(tooltip: 'Next day', onPressed: () => _shift(1), icon: const Icon(Icons.chevron_right)),
-              ]),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(children: [
+                  IconButton(tooltip: 'Previous day', onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left_rounded)),
+                  Expanded(child: Center(child: TextButton.icon(style: plain, onPressed: _pickDate, icon: const Icon(Icons.calendar_today_rounded, size: 18), label: Text(dayText(_date))))),
+                  Expanded(child: Center(child: TextButton.icon(style: plain, onPressed: _pickTime, icon: const Icon(Icons.schedule_rounded, size: 18), label: Text(clock(_date))))),
+                  IconButton(tooltip: 'Next day', onPressed: () => _shift(1), icon: const Icon(Icons.chevron_right_rounded)),
+                ]),
+              ),
               _accountChips(accounts, txns, _from, (id) => _from = id),
-              if (_kind == TxnKind.transfer) ...[
-                Text('To', style: TextStyle(color: muted)),
-                _accountChips(accounts.where((a) => a.id != _from).toList(), txns, _to, (id) => _to = id),
-              ],
-              Text(
-                _expr.isEmpty ? '₹0' : (isSum ? _expr.replaceAll('-', '−') : '₹$_expr'),
-                style: TextStyle(fontSize: 34, color: color),
-                maxLines: 1,
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: _expr.isEmpty ? '0' : _expr.replaceAll('-', '−'), style: const TextStyle(fontSize: 32)),
+                    const TextSpan(text: ' ₹', style: TextStyle(fontSize: 28)),
+                  ]),
+                  style: TextStyle(color: color),
+                  maxLines: 1,
+                ),
               ),
               if (isSum && value != null) Text('= ${money((value * 100).round())}', style: TextStyle(color: muted)),
-              const Divider(indent: 48, endIndent: 48),
+              const Divider(height: 8, indent: 70, endIndent: 70),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: TextField(
                   controller: _note,
                   textAlign: TextAlign.center,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    hintText: 'Add note',
-                    isDense: true,
-                    filled: true,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                  ),
+                  style: const TextStyle(fontSize: 14),
+                  decoration: InputDecoration(hintText: 'Add note', hintStyle: TextStyle(color: muted), border: InputBorder.none, filled: false),
                 ),
               ),
-              if (_kind != TxnKind.transfer) ...[
-                _chips([
-                  for (final c in categories)
-                    _chip(c.name, c.icon, c.color, c.name == _category, () => setState(() {
-                          _category = c.name;
-                          _sub = '';
-                        })),
-                ]),
-                if (category.subs.isNotEmpty) _chips([for (final s in category.subs) _chip(s, category.iconFor(s), category.colorFor(s), s == _sub, () => setState(() => _sub = s == _sub ? '' : s))]),
+              if (_kind == TxnKind.transfer)
+                _accountChips(accounts.where((a) => a.id != _from).toList(), txns, _to, (id) => _to = id)
+              else ...[
+                _ChipRow(
+                  key: ValueKey(_kind),
+                  height: 48,
+                  selected: categories.indexWhere((c) => c.name == _category),
+                  children: [
+                    for (final c in categories)
+                      _chip(c.name, IconTile(c.icon, c.color, size: 28, round: true), c.color, c.name == _category, () => setState(() {
+                            if (c.name != _category) _sub = '';
+                            _category = c.name;
+                          })),
+                  ],
+                ),
+                if (category.subs.isNotEmpty)
+                  _ChipRow(
+                    key: ValueKey('$_kind/$_category'),
+                    height: 40,
+                    selected: category.subs.indexOf(_sub),
+                    children: [
+                      for (final sub in category.subs)
+                        _chip(sub, IconTile(category.iconFor(sub), category.colorFor(sub), size: 20, round: true), category.colorFor(sub), sub == _sub, () => setState(() => _sub = sub == _sub ? '' : sub),
+                            height: 28, ink: sub == _sub ? null : muted),
+                    ],
+                  ),
               ],
               if (_error != null) Semantics(liveRegion: true, child: Text(_error!, style: TextStyle(color: expenseColor(context)))),
             ]),
@@ -326,4 +350,41 @@ class _AddSheetState extends State<_AddSheet> {
       ]),
     );
   }
+}
+
+class _ChipRow extends StatefulWidget {
+  const _ChipRow({super.key, required this.height, required this.selected, required this.children});
+  final double height;
+  final int selected;
+  final List<Widget> children;
+  @override
+  State<_ChipRow> createState() => _ChipRowState();
+}
+
+class _ChipRowState extends State<_ChipRow> {
+  final _first = GlobalKey();
+  late final _initial = widget.selected;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_initial <= 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _first.currentContext;
+      if (context != null) Scrollable.ensureVisible(context, alignment: 0.5);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: widget.height,
+        width: double.infinity,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(spacing: 6, children: [
+            for (final (i, child) in widget.children.indexed) i == _initial ? KeyedSubtree(key: _first, child: child) : child,
+          ]),
+        ),
+      );
 }
