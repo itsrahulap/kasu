@@ -35,31 +35,47 @@ class _HomeScreenState extends State<HomeScreen> {
       Span.of(range, offset, DateTime.now(), txns.isEmpty ? dateOnly(DateTime.now()) : dateOnly(txns.last.date));
 
   Future<void> _pickAccounts(Store store) async {
-    final all = {for (final a in store.accounts) a.id};
-    final chosen = store.balanceAccounts.isEmpty ? {...all} : {...store.balanceAccounts};
-    await showModalBottomSheet<void>(
+    final txns = store.txns;
+    final chosen = {...store.balanceAccounts};
+    Widget row(Widget icon, String title, String? balance, bool on, VoidCallback onTap) => CheckboxListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          secondary: icon,
+          title: Text(title),
+          subtitle: balance == null ? null : Text(balance),
+          value: on,
+          onChanged: (_) => onTap(),
+        );
+    final picked = await showModalBottomSheet<Set<String>>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => StatefulBuilder(
         builder: (context, set) => SafeArea(
-          child: ListView(shrinkWrap: true, children: [
-            const Padding(padding: EdgeInsets.all(16), child: Text('Total balance filter', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
-            for (final a in store.accounts)
-              CheckboxListTile(
-                secondary: IconTile(iconOfAccount(a), colorOfAccount(a), size: 28),
-                title: Text(a.name),
-                value: chosen.contains(a.id),
-                onChanged: (on) {
-                  set(() => on! ? chosen.add(a.id) : chosen.remove(a.id));
-                  store.saveHome(accounts: chosen.length == all.length ? {} : {...chosen});
-                },
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text('Total balance filter', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
+            row(IconTile(Icons.done_all_rounded, expenseColor(context).withValues(alpha: 0.4), size: 40), 'All accounts', null, chosen.isEmpty, () => set(chosen.clear)),
+            const Divider(height: 1),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final a in store.accounts)
+                  row(IconTile(iconOfAccount(a), colorOfAccount(a), size: 40), a.name, money(balanceOf(a, txns)), chosen.contains(a.id),
+                      () => set(() => chosen.contains(a.id) ? chosen.remove(a.id) : chosen.add(a.id))),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: FilledButton(
+                style: const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size.fromHeight(44))),
+                onPressed: () => Navigator.pop(context, chosen.length == store.accounts.length ? <String>{} : chosen),
+                child: const Text('Done'),
               ),
+            ),
           ]),
         ),
       ),
     );
+    if (picked != null) await store.saveHome(accounts: picked);
   }
 
   Widget _balance(Store store) => SectionCard(
