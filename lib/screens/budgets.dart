@@ -5,8 +5,11 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'accounts.dart';
+import 'budget_detail.dart';
 
 const _periods = {Period.day: 'Day', Period.week: 'Week', Period.month: 'Month', Period.year: 'Year', Period.once: 'One time'};
+
+Future<void> editBudget(BuildContext context, [Budget? b]) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _BudgetForm(b)));
 
 class BudgetsScreen extends StatelessWidget {
   const BudgetsScreen({super.key});
@@ -14,67 +17,47 @@ class BudgetsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final budgets = store.budgets;
     final txns = store.txns;
     final today = DateTime.now();
-    final spent = [for (final b in budgets) budgetSpent(b, txns, today)];
-    void edit([Budget? b]) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _BudgetForm(b)));
-    return Scaffold(
-      appBar: AppBar(title: const Text('Budgets'), actions: [IconButton(tooltip: 'Create new budget', onPressed: edit, icon: const Icon(Icons.add))]),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
-        if (budgets.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No budgets yet. Tap + to create one.', textAlign: TextAlign.center)),
-        if (budgets.isNotEmpty) _BudgetCard('Total', Icons.track_changes, appColors[5], spent.fold(0, (s, v) => s + v), budgets.fold(0, (s, b) => s + b.limit)),
-        for (var i = 0; i < budgets.length; i++)
-          _BudgetCard(budgets[i].name, appIcons[budgets[i].icon], appColors[budgets[i].color], spent[i], budgets[i].limit, onTap: () => edit(budgets[i])),
-      ]),
-    );
-  }
-}
-
-class _BudgetCard extends StatelessWidget {
-  const _BudgetCard(this.name, this.icon, this.color, this.spent, this.limit, {this.onTap});
-  final String name;
-  final IconData icon;
-  final Color color;
-  final int spent, limit;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final left = limit - spent;
-    final tone = left < 0 ? expenseColor(context) : incomeColor(context);
-    final used = limit == 0 ? 0.0 : spent / limit;
     final muted = TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: MergeSemantics(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              IconTile(icon, color, size: 42),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(children: [
-                  Row(children: [
-                    Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15))),
-                    Text(money(left), style: TextStyle(fontSize: 15, color: tone)),
-                  ]),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: LinearProgressIndicator(value: used.clamp(0, 1).toDouble(), color: tone, minHeight: 8, borderRadius: BorderRadius.circular(4))),
-                    SizedBox(width: 44, child: Text('${(used * 100).round()}%', textAlign: TextAlign.end, style: muted)),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text('${money(spent)} of ${money(limit)}', style: muted),
-                ]),
+    return Scaffold(
+      appBar: AppBar(actions: [IconButton(tooltip: 'Create new budget', onPressed: () => editBudget(context), icon: const Icon(Icons.add_rounded))]),
+      body: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 16), children: [
+        const Padding(padding: EdgeInsets.fromLTRB(8, 24, 8, 24), child: Text('Budgets', style: TextStyle(fontSize: 28))),
+        if (store.budgets.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No budgets yet. Tap + to create one.', textAlign: TextAlign.center)),
+        for (final b in store.budgets)
+          () {
+            final spent = budgetSpent(b, txns, today), left = b.limit - spent;
+            return Card(
+              clipBehavior: Clip.antiAlias,
+              margin: const EdgeInsets.only(bottom: 8),
+              child: InkWell(
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BudgetDetailScreen(b.id))),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: MergeSemantics(
+                    child: Row(children: [
+                      IconTile(appIcons[b.icon], appColors[b.color], size: 42),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(children: [
+                          Row(children: [
+                            Expanded(child: Text(b.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16))),
+                            Text(money(left), style: TextStyle(fontSize: 16, color: left < 0 ? expenseColor(context) : incomeColor(context))),
+                          ]),
+                          const SizedBox(height: 4),
+                          BudgetBar(budgetPercent(spent, b.limit)),
+                          const SizedBox(height: 4),
+                          Text('${money(spent)} of ${money(b.limit)}', style: muted),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
               ),
-            ]),
-          ),
-        ),
-      ),
+            );
+          }(),
+      ]),
     );
   }
 }
@@ -97,6 +80,8 @@ class _BudgetFormState extends State<_BudgetForm> {
   late var _start = widget.budget?.start ?? DateTime(DateTime.now().year, DateTime.now().month);
   late final _accounts = {...?widget.budget?.accounts};
   late final _categories = {...?widget.budget?.categories};
+  late var _custom = _categories.isNotEmpty;
+  late var _end = widget.budget?.end;
 
   @override
   void dispose() {
@@ -108,9 +93,18 @@ class _BudgetFormState extends State<_BudgetForm> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    final error = _custom && _categories.isEmpty
+        ? 'Choose at least one category'
+        : _period == Period.once && _end != null && _end!.isBefore(_start)
+            ? 'The end date is before the start date'
+            : null;
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
     await StoreScope.of(context).saveBudget(Budget(
       id: widget.budget?.id,
-      end: widget.budget?.end,
+      end: _period == Period.once && _end != null && !_end!.isBefore(_start) ? _end : null,
       name: _name.text.trim(),
       limit: parseMoney(_limit.text)!,
       icon: _icon,
@@ -125,94 +119,201 @@ class _BudgetFormState extends State<_BudgetForm> {
   }
 
   Future<void> _delete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(title: Text('Delete ${widget.budget!.name}?'), actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+      ]),
+    );
+    if (ok != true || !mounted) return;
     final store = StoreScope.of(context);
-    Navigator.pop(context);
+    Navigator.of(context).pop();
+    Navigator.of(context).maybePop();
     await store.deleteBudget(widget.budget!.id);
   }
 
-  Future<void> _pickStart() async {
-    final picked = await showDatePicker(context: context, initialDate: _start, firstDate: DateTime(2000), lastDate: DateTime(2100));
-    if (picked != null) setState(() => _start = picked);
+  Future<DateTime?> _pickDate(DateTime initial) => showDatePicker(context: context, initialDate: initial, firstDate: DateTime(2000), lastDate: DateTime(2100));
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+        child: Text(text, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      );
+
+  Widget _box(Widget child, [VoidCallback? onTap]) => Material(
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(borderRadius: BorderRadius.circular(16), onTap: onTap, child: Container(height: 52, padding: const EdgeInsets.symmetric(horizontal: 16), child: child)),
+      );
+
+  Widget _dropdown<T>(T value, Map<T, String> options, ValueChanged<T> onPick) => _box(DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          value: value,
+          isExpanded: true,
+          items: [for (final e in options.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+          onChanged: (v) => setState(() => onPick(v as T)),
+        ),
+      ));
+
+  Widget _line(IconData icon, String text) => Row(children: [Icon(icon, size: 20), const SizedBox(width: 16), Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis))]);
+
+  Future<void> _sheet(String title, List<Widget> Function(StateSetter set) rows) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (sheet) => StatefulBuilder(
+          builder: (_, set) => SafeArea(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
+              Flexible(child: ListView(shrinkWrap: true, children: rows(set))),
+              Padding(padding: const EdgeInsets.all(16), child: FilledButton(onPressed: () => Navigator.pop(sheet), child: const Text('Done'))),
+            ]),
+          ),
+        ),
+      );
+
+  Future<void> _pickAccounts(List<Account> accounts) async {
+    final all = {for (final a in accounts) a.id};
+    final chosen = _accounts.isEmpty ? {...all} : {..._accounts};
+    await _sheet('Budget accounts', (set) => [
+          for (final a in accounts)
+            CheckboxListTile(
+              secondary: IconTile(iconOfAccount(a), colorOfAccount(a), size: 36),
+              title: Text(a.name),
+              value: chosen.contains(a.id),
+              onChanged: (on) => set(() => on! ? chosen.add(a.id) : chosen.remove(a.id)),
+            ),
+        ]);
+    if (!mounted) return;
+    setState(() {
+      _accounts.clear();
+      if (chosen.length < all.length) _accounts.addAll(chosen);
+    });
   }
 
-  Widget _heading(String title, String all, bool isAll) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(children: [
-          Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600))),
-          if (isAll) Text(all, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        ]),
-      );
+  Set<String> _keysOf(Category c) => {for (final s in c.subs) '${c.name}/$s', '${c.name}/'};
 
-  Widget _check(Set<String> set, String key, String label, IconData icon, Color color, {bool child = false, bool round = false}) => CheckboxListTile(
-        contentPadding: EdgeInsets.only(left: child ? 40 : 0),
-        secondary: IconTile(icon, color, size: child ? 28 : 36, round: round),
-        title: Text(label),
-        value: set.contains(key),
-        onChanged: (on) => setState(() => on! ? set.add(key) : set.remove(key)),
-      );
+  Future<void> _pickCategories() async {
+    final open = <String>{};
+    await _sheet('Budget categories', (set) => [
+          for (final c in expenseCategories) ...[
+            () {
+              final whole = _categories.contains(c.name);
+              final part = _categories.any((k) => k.startsWith('${c.name}/'));
+              void toggle() => set(() {
+                    _categories.removeWhere((k) => k == c.name || k.startsWith('${c.name}/'));
+                    if (!whole) _categories.add(c.name);
+                  });
+              return ListTile(
+                leading: IconTile(c.icon, c.color, size: 36, round: true),
+                title: Text(c.name),
+                onTap: toggle,
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (c.subs.isNotEmpty)
+                    IconButton(
+                        tooltip: 'Subcategories of ${c.name}',
+                        onPressed: () => set(() => open.contains(c.name) ? open.remove(c.name) : open.add(c.name)),
+                        icon: Icon(open.contains(c.name) ? Icons.expand_less_rounded : Icons.expand_more_rounded)),
+                  Checkbox(value: whole ? true : (part ? null : false), tristate: true, onChanged: (_) => toggle()),
+                ]),
+              );
+            }(),
+            if (open.contains(c.name))
+              for (final sub in [...c.subs, ''])
+                CheckboxListTile(
+                  contentPadding: const EdgeInsets.only(left: 48, right: 24),
+                  secondary: sub.isEmpty ? const Icon(Icons.close_rounded) : IconTile(c.iconFor(sub), c.colorFor(sub), size: 28, round: true),
+                  title: Text(sub.isEmpty ? 'No subcategory' : sub),
+                  value: _categories.contains(c.name) || _categories.contains('${c.name}/$sub'),
+                  onChanged: (on) => set(() {
+                    if (_categories.remove(c.name)) _categories.addAll(_keysOf(c));
+                    on! ? _categories.add('${c.name}/$sub') : _categories.remove('${c.name}/$sub');
+                    if (_categories.containsAll(_keysOf(c))) {
+                      _categories.removeAll(_keysOf(c));
+                      _categories.add(c.name);
+                    }
+                  }),
+                ),
+          ],
+        ]);
+    if (mounted) setState(() => _custom = _categories.isNotEmpty);
+  }
+
+  String get _chosen {
+    final names = {for (final k in _categories) k.split('/').first};
+    if (names.isEmpty) return 'Choose categories';
+    if (names.length > 1) return '${names.length} selected';
+    final subs = _categories.where((k) => k.contains('/') && !k.endsWith('/')).length;
+    return subs == 0 ? names.single : '${names.single} ($subs)';
+  }
 
   @override
   Widget build(BuildContext context) {
     final accounts = StoreScope.of(context).accounts;
+    final picked = accounts.where((a) => _accounts.contains(a.id)).toList();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.budget == null ? 'New budget' : 'Edit budget'), actions: [
-        IconButton(tooltip: 'Save', onPressed: _save, icon: const Icon(Icons.check)),
-        if (widget.budget != null) IconButton(tooltip: 'Delete budget', onPressed: _delete, icon: const Icon(Icons.delete_outline)),
+      appBar: AppBar(leading: const CloseButton(), title: Text(widget.budget == null ? 'New budget' : 'Edit budget'), actions: [
+        if (widget.budget != null) IconButton(tooltip: 'Delete budget', onPressed: _delete, icon: const Icon(Icons.delete_rounded)),
+        IconButton(tooltip: 'Save', onPressed: _save, icon: const Icon(Icons.check_rounded)),
       ]),
       body: Form(
         key: _form,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             NameWithIcon(controller: _name, icon: _icon, color: _color, onIcon: (i, c) => setState(() {
                   _icon = i;
                   _color = c;
                 })),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _limit,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Limit', border: OutlineInputBorder()),
-              validator: (v) => (parseMoney(v ?? '') ?? 0) <= 0 ? 'Enter a limit above zero' : null,
+            const SizedBox(height: 16),
+            FractionallySizedBox(
+              widthFactor: 0.6,
+              alignment: Alignment.centerLeft,
+              child: TextFormField(
+                controller: _limit,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Amount', prefixText: '₹ ', border: OutlineInputBorder()),
+                validator: (v) => (parseMoney(v ?? '') ?? 0) <= 0 ? 'Enter an amount above zero' : null,
+              ),
             ),
-            const Divider(height: 32),
-            _heading('Period', '', false),
-            Wrap(spacing: 8, children: [
-              for (final e in _periods.entries) ChoiceChip(label: Text(e.value), selected: _period == e.key, showCheckmark: false, onSelected: (_) => setState(() => _period = e.key)),
-            ]),
-            if (_period != Period.once) ...[
-              const SizedBox(height: 12),
-              Row(children: [
-                const Text('Repeat interval'),
-                const SizedBox(width: 12),
+            _label('Accounts'),
+            _box(_line(Icons.done_all_rounded, picked.isEmpty ? 'All accounts' : (picked.length == 1 ? picked.single.name : '${picked.length} selected')), () => _pickAccounts(accounts)),
+            _label('Categories'),
+            _dropdown<bool>(_custom, const {false: 'All expenses', true: 'Custom'}, (v) {
+              _custom = v;
+              if (!v) _categories.clear();
+            }),
+            if (_custom) ...[const SizedBox(height: 8), _box(_line(Icons.checklist_rounded, _chosen), _pickCategories)],
+            const Divider(height: 24),
+            _label('Period'),
+            Row(children: [
+              if (_period != Period.once) ...[
                 SizedBox(
-                  width: 80,
+                  width: 72,
                   child: TextFormField(
                     controller: _every,
+                    textAlign: TextAlign.center,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(border: OutlineInputBorder()),
+                    decoration: InputDecoration(filled: true, fillColor: Theme.of(context).colorScheme.secondaryContainer, border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none)),
                     validator: (v) => (int.tryParse(v ?? '') ?? 0) < 1 || int.parse(v!) > 999 ? '1–999' : null,
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(_periods[_period]!),
-              ]),
-            ],
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.event),
-              title: const Text('Start date'),
-              subtitle: Text('${shortDate(_start)} ${_start.year}'),
-              onTap: _pickStart,
-            ),
-            const Divider(height: 32),
-            _heading('Budget accounts', 'All accounts', _accounts.isEmpty),
-            for (final a in accounts) _check(_accounts, a.id, a.name, iconOfAccount(a), colorOfAccount(a)),
-            const Divider(height: 32),
-            _heading('Budget categories', 'All expenses', _categories.isEmpty),
-            for (final c in expenseCategories) ...[
-              _check(_categories, c.name, c.name, c.icon, c.color, round: true),
-              for (final s in c.subs) _check(_categories, '${c.name}/$s', s, c.iconFor(s), c.colorFor(s), child: true, round: true),
+              ],
+              Expanded(child: _dropdown<Period>(_period, _periods, (v) => _period = v)),
+            ]),
+            _label('Start date'),
+            _box(_line(Icons.event_rounded, dayText(_start)), () async {
+              final d = await _pickDate(_start);
+              if (d != null) setState(() => _start = d);
+            }),
+            if (_period == Period.once) ...[
+              _label('End date'),
+              _box(_line(Icons.event_rounded, _end == null ? 'No end date' : dayText(_end!)), () async {
+                final d = await _pickDate(_end ?? _start);
+                if (d != null) setState(() => _end = d);
+              }),
             ],
           ]),
         ),

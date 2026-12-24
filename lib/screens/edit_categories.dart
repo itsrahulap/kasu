@@ -5,77 +5,65 @@ import '../widgets.dart';
 
 const _locked = {'Other', 'Salary', 'Bills'};
 
-class EditCategoriesScreen extends StatefulWidget {
+class EditCategoriesScreen extends StatelessWidget {
   const EditCategoriesScreen({super.key});
-  @override
-  State<EditCategoriesScreen> createState() => _EditCategoriesScreenState();
-}
-
-class _EditCategoriesScreenState extends State<EditCategoriesScreen> {
-  var _kind = TxnKind.expense;
-
-  void _open(int? index) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _CategoryForm(_kind, index)));
-
-  void _openSub(int index, [String? old]) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _SubForm(_kind, index, old)));
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final list = store.categoriesOf(_kind);
-    Widget arrows(int i) => Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(tooltip: 'Move up', onPressed: i == 0 ? null : () => store.moveCategory(_kind, i, -1), icon: const Icon(Icons.keyboard_arrow_up)),
-          IconButton(tooltip: 'Move down', onPressed: i == list.length - 1 ? null : () => store.moveCategory(_kind, i, 1), icon: const Icon(Icons.keyboard_arrow_down)),
-        ]);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Edit categories'), actions: [IconButton(tooltip: 'Create new category', onPressed: () => _open(null), icon: const Icon(Icons.add))]),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
-        SegmentedButton<TxnKind>(
-          segments: const [ButtonSegment(value: TxnKind.expense, label: Text('Expense')), ButtonSegment(value: TxnKind.income, label: Text('Income'))],
-          selected: {_kind},
-          onSelectionChanged: (s) => setState(() => _kind = s.first),
+    void open(TxnKind kind, int? index) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _CategoryForm(kind, index)));
+    Widget list(TxnKind kind) {
+      final items = store.categoriesOf(kind);
+      return ReorderableListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        itemCount: items.length,
+        onReorderItem: (from, to) => store.moveCategory(kind, from, to - from),
+        itemBuilder: (_, i) => ListTile(
+          key: ValueKey(items[i].name),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          leading: IconTile(items[i].icon, items[i].color, size: 36, round: true),
+          title: Text(items[i].name),
+          onTap: () => open(kind, i),
         ),
-        const SizedBox(height: 12),
-        for (var i = 0; i < list.length; i++)
-          Card(
-            clipBehavior: Clip.antiAlias,
-            margin: const EdgeInsets.only(bottom: 12),
-            child: Column(children: [
-              ListTile(leading: IconTile(list[i].icon, list[i].color, size: 42, round: true), title: Text(list[i].name), trailing: arrows(i), onTap: () => _open(i)),
-              for (final s in list[i].subs)
-                ListTile(
-                  contentPadding: const EdgeInsets.only(left: 56, right: 16),
-                  leading: IconTile(list[i].iconFor(s), list[i].colorFor(s), size: 28, round: true),
-                  title: Text(s),
-                  onTap: () => _openSub(i, s),
-                ),
-              ListTile(
-                contentPadding: const EdgeInsets.only(left: 58, right: 16),
-                leading: Icon(Icons.add, color: Theme.of(context).colorScheme.primary),
-                title: Text('Add subcategory', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-                onTap: () => _openSub(i),
-              ),
-            ]),
+      );
+    }
+
+    return DefaultTabController(
+      length: 2,
+      initialIndex: 1,
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: const Text('Edit categories'),
+            actions: [
+              IconButton(
+                  tooltip: 'Create new category',
+                  onPressed: () => open(DefaultTabController.of(context).index == 0 ? TxnKind.income : TxnKind.expense, null),
+                  icon: const Icon(Icons.add_rounded)),
+            ],
+            bottom: const TabBar(indicatorSize: TabBarIndicatorSize.label, tabs: [Tab(text: 'Income'), Tab(text: 'Expense')]),
           ),
-      ]),
+          body: TabBarView(children: [list(TxnKind.income), list(TxnKind.expense)]),
+        ),
+      ),
     );
   }
 }
 
 class _SubForm extends StatefulWidget {
-  const _SubForm(this.kind, this.index, this.old);
-  final TxnKind kind;
-  final int index;
-  final String? old;
+  const _SubForm(this.name, this.icon, this.color, this.taken);
+  final String name;
+  final int icon, color;
+  final List<String> taken;
   @override
   State<_SubForm> createState() => _SubFormState();
 }
 
 class _SubFormState extends State<_SubForm> {
   final _form = GlobalKey<FormState>();
-  late final Category _category = (widget.kind == TxnKind.income ? incomeCategories : expenseCategories)[widget.index];
-  late var _icon = _category.subIcon(widget.old ?? '');
-  late var _color = _category.subColor(widget.old ?? '');
-  late final _name = TextEditingController(text: widget.old);
+  late var _icon = widget.icon;
+  late var _color = widget.color;
+  late final _name = TextEditingController(text: widget.name);
 
   @override
   void dispose() {
@@ -83,47 +71,36 @@ class _SubFormState extends State<_SubForm> {
     super.dispose();
   }
 
-  Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    final store = StoreScope.of(context);
-    final name = _name.text.trim();
-    final old = widget.old;
-    if (name.contains('/') || (name != old && _category.subs.contains(name))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Use a different name, without "/".')));
-      return;
-    }
-    Navigator.pop(context);
-    if (old != null && name != old) await store.renameSub(widget.kind, widget.index, old, name);
-    final current = store.categoriesOf(widget.kind)[widget.index];
-    await store.saveCategory(widget.kind, widget.index,
-        current.copyWith(subs: [...current.subs, if (old == null) name], styles: {...current.styles, name: [_icon, _color]}));
-  }
-
-  Future<void> _delete() async {
-    final store = StoreScope.of(context);
-    if (store.categoryUsed(widget.kind, _category.name, widget.old)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This subcategory is in use and cannot be deleted.')));
-      return;
-    }
-    Navigator.pop(context);
-    await store.saveCategory(widget.kind, widget.index,
-        _category.copyWith(subs: [..._category.subs]..remove(widget.old), styles: {..._category.styles}..remove(widget.old)));
+  void _save() {
+    if (_form.currentState!.validate()) Navigator.pop(context, (_name.text.trim(), _icon, _color));
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.old == null ? 'New subcategory' : 'Edit subcategory'), actions: [
-          IconButton(tooltip: 'Save', onPressed: _save, icon: const Icon(Icons.check)),
-          if (widget.old != null) IconButton(tooltip: 'Delete subcategory', onPressed: _delete, icon: const Icon(Icons.delete_outline)),
-        ]),
-        body: Form(
-          key: _form,
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            NameWithIcon(controller: _name, icon: _icon, color: _color, onIcon: (i, c) => setState(() {
-                  _icon = i;
-                  _color = c;
-                })),
-          ]),
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SafeArea(
+          child: Form(
+            key: _form,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(widget.name.isEmpty ? 'New subcategory' : 'Edit subcategory', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20)),
+                const SizedBox(height: 16),
+                NameWithIcon(
+                  controller: _name,
+                  icon: _icon,
+                  color: _color,
+                  check: (v) => v.contains('/') || (v != widget.name && widget.taken.contains(v)) ? 'Use a different name, without "/"' : null,
+                  onIcon: (i, c) => setState(() {
+                    _icon = i;
+                    _color = c;
+                  }),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(onPressed: _save, child: const Text('Save')),
+              ]),
+            ),
+          ),
         ),
       );
 }
@@ -138,6 +115,8 @@ class _CategoryForm extends StatefulWidget {
 
 class _CategoryFormState extends State<_CategoryForm> {
   final _form = GlobalKey<FormState>();
+  late var _kind = widget.kind;
+  late var _draft = const Category('', 5, 0);
   late final Category _old = widget.index == null ? const Category('', 5, 0) : (widget.kind == TxnKind.income ? incomeCategories : expenseCategories)[widget.index!];
   late var _icon = _old.iconIndex;
   late var _color = _old.colorIndex;
@@ -149,45 +128,113 @@ class _CategoryFormState extends State<_CategoryForm> {
     super.dispose();
   }
 
+  Category get _current => widget.index == null ? _draft : StoreScope.of(context).categoriesOf(_kind)[widget.index!];
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final store = StoreScope.of(context);
     final name = _name.text.trim();
-    final list = store.categoriesOf(widget.kind);
+    final list = store.categoriesOf(_kind);
     final taken = list.indexWhere((c) => c.name.toLowerCase() == name.toLowerCase());
     if (name.contains('/') || (taken >= 0 && taken != widget.index)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Use a different name, without "/".')));
       return;
     }
-    await store.saveCategory(widget.kind, widget.index, _old.copyWith(name: name, iconIndex: _icon, colorIndex: _color));
+    await store.saveCategory(_kind, widget.index, _current.copyWith(name: name, iconIndex: _icon, colorIndex: _color));
     if (mounted) Navigator.pop(context);
   }
 
   Future<void> _delete() async {
     final store = StoreScope.of(context);
-    if (store.categoryUsed(widget.kind, _old.name)) {
+    if (store.categoryUsed(_kind, _old.name)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This category is in use and cannot be deleted.')));
       return;
     }
     Navigator.pop(context);
-    await store.deleteCategory(widget.kind, widget.index!);
+    await store.deleteCategory(_kind, widget.index!);
+  }
+
+  Future<void> _editSub([String? old]) async {
+    final category = _current;
+    final result = await showModalBottomSheet<(String, int, int)>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _SubForm(old ?? '', old == null ? _icon : category.subIcon(old), old == null ? _color : category.subColor(old), category.subs),
+    );
+    if (result == null || !mounted) return;
+    final (name, icon, color) = result;
+    final store = StoreScope.of(context);
+    Category apply(Category c) => c.copyWith(
+        subs: old == null ? [...c.subs, name] : [for (final s in c.subs) s == old ? name : s],
+        styles: {...c.styles, name: [icon, color]}..removeWhere((key, _) => key == old && key != name));
+    if (widget.index == null) {
+      setState(() => _draft = apply(_draft));
+      return;
+    }
+    if (old != null && old != name) await store.renameSub(_kind, widget.index!, old, name);
+    final current = store.categoriesOf(_kind)[widget.index!];
+    await store.saveCategory(_kind, widget.index, current.copyWith(subs: [...current.subs, if (old == null) name], styles: {...current.styles, name: [icon, color]}));
+  }
+
+  Future<void> _deleteSub(String sub) async {
+    Category without(Category c) => c.copyWith(subs: [...c.subs]..remove(sub), styles: {...c.styles}..remove(sub));
+    if (widget.index == null) {
+      setState(() => _draft = without(_draft));
+      return;
+    }
+    final store = StoreScope.of(context);
+    if (store.categoryUsed(_kind, _current.name, sub)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This subcategory is in use and cannot be deleted.')));
+      return;
+    }
+    await store.saveCategory(_kind, widget.index, without(_current));
   }
 
   @override
   Widget build(BuildContext context) {
     final locked = widget.index != null && _locked.contains(_old.name);
+    final category = _current;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.index == null ? 'New category' : 'Edit category'), actions: [
-        IconButton(tooltip: 'Save', onPressed: _save, icon: const Icon(Icons.check)),
-        if (widget.index != null && !locked) IconButton(tooltip: 'Delete category', onPressed: _delete, icon: const Icon(Icons.delete_outline)),
+      appBar: AppBar(leading: const CloseButton(), title: Text(widget.index == null ? 'New category' : 'Edit category'), actions: [
+        IconButton(tooltip: 'Save', onPressed: _save, icon: const Icon(Icons.check_rounded)),
+        if (widget.index != null && !locked) PopupMenuButton<void>(itemBuilder: (_) => [PopupMenuItem(onTap: _delete, child: const Text('Delete category'))]),
       ]),
       body: Form(
         key: _form,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
+        child: ListView(padding: const EdgeInsets.all(12), children: [
+          if (widget.index == null) ...[
+            SegmentedButton<TxnKind>(
+              segments: const [ButtonSegment(value: TxnKind.income, label: Text('Income')), ButtonSegment(value: TxnKind.expense, label: Text('Expense'))],
+              selected: {_kind},
+              onSelectionChanged: (s) => setState(() => _kind = s.first),
+            ),
+            const SizedBox(height: 16),
+          ],
           NameWithIcon(controller: _name, icon: _icon, color: _color, enabled: !locked, onIcon: (i, c) => setState(() {
                 _icon = i;
                 _color = c;
               })),
+          const SizedBox(height: 8),
+          Row(children: [
+            const Expanded(child: Text('Subcategories', style: TextStyle(fontSize: 12))),
+            IconButton(tooltip: 'Create new subcategory', onPressed: _editSub, icon: const Icon(Icons.playlist_add_rounded)),
+          ]),
+          const Divider(height: 1),
+          for (final sub in category.subs)
+            ListTile(
+              contentPadding: const EdgeInsets.only(left: 8),
+              leading: IconTile(category.iconFor(sub), category.colorFor(sub), size: 36, round: true),
+              title: Text(sub),
+              onTap: () => _editSub(sub),
+              trailing: PopupMenuButton<void>(
+                itemBuilder: (_) => [
+                  PopupMenuItem(onTap: () => _editSub(sub), child: const Text('Edit')),
+                  PopupMenuItem(onTap: () => _deleteSub(sub), child: const Text('Delete')),
+                ],
+              ),
+            ),
         ]),
       ),
     );

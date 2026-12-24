@@ -61,7 +61,7 @@ const appColors = [
   Color(0xFFD946EF), Color(0xFF3B82F6), Color(0xFF06B6D4), Color(0xFF14B8A6), Color(0xFFEF590C), Color(0xFF516178),
   Color(0xFF059C6D), Color(0xFFA855F7), Color(0xFF346DEC), Color(0xFF5B52E6), Color(0xFFDC2F7C), Color(0xFF64748B),
   Color(0xFFA78BFA), Color(0xFF973BEA), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFFDC2626), Color(0xFF475569),
-  Color(0xFFC026D3), Color(0xFFEAB308), Color(0xFF059669), Color(0xFF16A84C),
+  Color(0xFFC026D3), Color(0xFFEAB308), Color(0xFF059669), Color(0xFF16A84C), Color(0xFFE879F9), Color(0xFF22D3EE),
 ];
 
 const iconNames = [
@@ -71,7 +71,7 @@ const iconNames = [
   'bolt', 'water', 'checkroom', 'computer', 'handyman', 'target', 'storefront', 'alarm', 'cart', 'shipping',
   'taxi', 'takeoff', 'house', 'paint', 'call', 'globe', 'heart', 'receipt', 'fuel', 'parking',
   'thumb', 'theaters', 'game', 'beach', 'face', 'emoji', 'infinity', 'soup', 'repeat', 'movie',
-  'music', 'train',
+  'music', 'train', 'chart', 'grill', 'orbit',
 ];
 
 const appIcons = [
@@ -90,7 +90,7 @@ const appIcons = [
   Icons.local_gas_station_rounded, Icons.local_parking_rounded, Icons.thumb_up_rounded, Icons.theaters_rounded,
   Icons.sports_esports_rounded, Icons.beach_access_rounded, Icons.face_rounded, Icons.emoji_emotions_rounded,
   Icons.all_inclusive_rounded, Icons.soup_kitchen_rounded, Icons.autorenew_rounded, Icons.movie_rounded,
-  Icons.music_note_rounded, Icons.train_rounded,
+  Icons.music_note_rounded, Icons.train_rounded, Icons.bar_chart_rounded, Icons.outdoor_grill_rounded, Icons.motion_photos_on_rounded,
 ];
 
 enum Period { day, week, month, year, once }

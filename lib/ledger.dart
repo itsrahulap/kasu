@@ -78,13 +78,22 @@ DateTime nextDue(Bill b) => dayInMonth(b.due.year, b.due.month + b.everyMonths, 
   return (from: at(k), to: DateTime(next.year, next.month, next.day - 1));
 }
 
+bool budgetCounts(Budget b, Txn t) =>
+    t.kind == TxnKind.expense && (b.accounts.isEmpty || b.accounts.contains(t.accountId)) && (b.categories.isEmpty || b.categories.contains(t.category) || b.categories.contains('${t.category}/${t.sub}'));
+
 int budgetSpent(Budget b, Iterable<Txn> txns, DateTime today) {
   final window = budgetWindow(b, today);
-  return sumOf(
-      between(txns, window.from, window.to).where((t) =>
-          (b.accounts.isEmpty || b.accounts.contains(t.accountId)) &&
-          (b.categories.isEmpty || b.categories.contains(t.category) || b.categories.contains('${t.category}/${t.sub}'))),
-      TxnKind.expense);
+  return sumOf(between(txns, window.from, window.to).where((t) => budgetCounts(b, t)), TxnKind.expense);
+}
+
+List<({DateTime from, DateTime to})> budgetPeriods(Budget b, DateTime today) {
+  final out = [budgetWindow(b, b.start)];
+  while (b.period != Period.once) {
+    final next = DateTime(out.last.to.year, out.last.to.month, out.last.to.day + 1);
+    if (next.isAfter(today)) break;
+    out.add(budgetWindow(b, next));
+  }
+  return out;
 }
 
 List<(DateTime, int)> balanceSeries(Iterable<Account> accounts, List<Txn> newestFirst, DateTime from, DateTime to, {bool monthly = false}) {

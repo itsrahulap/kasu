@@ -414,3 +414,33 @@ class _BalanceHistoryState extends State<BalanceHistory> {
     ]);
   }
 }
+
+class DayHeader extends StatelessWidget {
+  const DayHeader(this.day, this.net, {super.key, this.onTap});
+  final DateTime day;
+  final int net;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 52,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 24, right: 16),
+          child: Row(children: [
+            SizedBox(width: 35, child: Text('${day.day}', style: const TextStyle(fontSize: 16))),
+            Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(weekdayNames[day.weekday - 1], style: const TextStyle(fontSize: 14)),
+                Text(monthLabel(day), style: TextStyle(fontSize: 12, color: muted)),
+              ]),
+            ),
+            Text('∑ ${money(net)}', style: TextStyle(fontSize: 12, color: net < 0 ? expenseColor(context) : incomeColor(context))),
+          ]),
+        ),
+      ),
+    );
+  }
+}

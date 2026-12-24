@@ -371,7 +371,8 @@ class _TrendPainter extends CustomPainter {
 }
 
 class NameWithIcon extends StatelessWidget {
-  const NameWithIcon({super.key, required this.controller, required this.icon, required this.color, required this.onIcon, this.enabled = true});
+  const NameWithIcon({super.key, required this.controller, required this.icon, required this.color, required this.onIcon, this.enabled = true, this.check});
+  final String? Function(String)? check;
   final TextEditingController controller;
   final int icon, color;
   final bool enabled;
@@ -385,7 +386,7 @@ class NameWithIcon extends StatelessWidget {
             enabled: enabled,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder()),
-            validator: (v) => (v ?? '').trim().isEmpty ? 'Enter a name' : null,
+            validator: (v) => (v ?? '').trim().isEmpty ? 'Enter a name' : check?.call(v!.trim()),
           ),
         ),
         const SizedBox(width: 12),
@@ -426,14 +427,23 @@ class _IconPickerState extends State<_IconPicker> {
         child: SizedBox(
           height: 420,
           child: ListView(padding: const EdgeInsets.all(16), children: [
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (var i = 0; i < appColors.length; i++)
-                IconButton(
-                  tooltip: 'Colour ${i + 1}',
-                  onPressed: () => _pick(color: i),
-                  icon: CircleAvatar(radius: 16, backgroundColor: appColors[i], child: i == _color ? const Icon(Icons.check, size: 18, color: Colors.white) : null),
-                ),
-            ]),
+            Center(child: IconTile(appIcons[_icon], appColors[_color], size: 56)),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 144,
+              child: GridView.count(
+                crossAxisCount: 3,
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (var i = 0; i < appColors.length; i++)
+                    IconButton(
+                      tooltip: 'Colour ${i + 1}',
+                      onPressed: () => _pick(color: i),
+                      icon: CircleAvatar(radius: 16, backgroundColor: appColors[i], child: i == _color ? const Icon(Icons.check, size: 18, color: Colors.white) : null),
+                    ),
+                ],
+              ),
+            ),
             const Divider(),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (var i = 0; i < appIcons.length; i++)

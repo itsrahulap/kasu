@@ -80,31 +80,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       itemCount: rows.length,
       itemBuilder: (context, i) => switch (rows[i]) {
         final Txn t => TxRow(t),
-        final Object d => Column(children: [if (i > 0) const Divider(indent: 8, endIndent: 8), _dayHeader(d as DateTime, nets[d]!)]),
+        final Object d => Column(children: [if (i > 0) const Divider(indent: 8, endIndent: 8), DayHeader(d as DateTime, nets[d]!, onTap: () => _openDay(d))]),
       },
-    );
-  }
-
-  Widget _dayHeader(DateTime day, int net) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return InkWell(
-      onTap: () => _openDay(day),
-      child: SizedBox(
-        height: 52,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 24, right: 16),
-          child: Row(children: [
-            SizedBox(width: 35, child: Text('${day.day}', style: const TextStyle(fontSize: 16))),
-            Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(weekdayNames[day.weekday - 1], style: const TextStyle(fontSize: 14)),
-                Text(monthLabel(day), style: TextStyle(fontSize: 12, color: muted)),
-              ]),
-            ),
-            Text('∑ ${money(net)}', style: TextStyle(fontSize: 12, color: net < 0 ? expenseColor(context) : incomeColor(context))),
-          ]),
-        ),
-      ),
     );
   }
 

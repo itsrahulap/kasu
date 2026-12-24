@@ -9,6 +9,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'accounts.dart';
+import 'budget_detail.dart';
 import 'budgets.dart';
 import 'categories.dart';
 import 'settings.dart';
@@ -157,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final spent = budgetSpent(b, txns, today), left = b.limit - spent;
           final percent = b.limit > 0 ? spent * 100 ~/ b.limit : 0;
           return InkWell(
-            onTap: () => _open(const BudgetsScreen()),
+            onTap: () => _open(BudgetDetailScreen(b.id)),
             child: SizedBox(
               height: 60,
               child: Row(children: [
