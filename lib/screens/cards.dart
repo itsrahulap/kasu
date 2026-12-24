@@ -13,7 +13,7 @@ final _cardColors = [appColors[10], appColors[13]];
 
 void _openAccounts(BuildContext context) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountsScreen()));
 
-void _pay(BuildContext context, Store store, Account card, CardStatus status) {
+void payCard(BuildContext context, Store store, Account card, CardStatus status) {
   final banks = store.accountsOf(AccountType.bank);
   if (banks.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add a bank account first')));
@@ -86,7 +86,7 @@ class CardsScreen extends StatelessWidget {
                     Text('Statement on day ${cards[i].statementDay}', style: muted),
                   ]),
                 ),
-                FilledButton(onPressed: () => _pay(context, store, cards[i], statuses[i]), child: const Text('Pay')),
+                FilledButton(onPressed: () => payCard(context, store, cards[i], statuses[i]), child: const Text('Pay')),
               ]),
             ],
           ),
@@ -133,7 +133,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           ]),
         ]),
         const SizedBox(height: 8),
-        FilledButton(onPressed: () => _pay(context, store, card, status), child: const Text('Record bill payment')),
+        FilledButton(onPressed: () => payCard(context, store, card, status), child: const Text('Record bill payment')),
         const SizedBox(height: 8),
         SegmentedButton<bool>(
           segments: const [ButtonSegment(value: false, label: Text('This cycle')), ButtonSegment(value: true, label: Text('Older cycles'))],

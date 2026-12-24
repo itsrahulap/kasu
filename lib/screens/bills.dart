@@ -6,6 +6,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'add_txn.dart';
+import 'cards.dart';
 
 final _billColor = appColors[4];
 const _repeats = {0: 'Once', 1: 'Monthly', 3: 'Quarterly', 12: 'Yearly'};
@@ -94,7 +95,7 @@ class _BillsScreenState extends State<BillsScreen> {
     final txns = store.txns;
     final items = <_Due>[
       for (final b in store.bills)
-        if (b.paidOn == null && !(b.subscription && store.account(b.accountId)?.type == AccountType.card))
+        if (b.paidOn == null)
           (
             name: b.name,
             amount: b.amount,
@@ -113,14 +114,7 @@ class _BillsScreenState extends State<BillsScreen> {
         due: status.dueDate,
         icon: Icons.credit_card,
         note: 'from statement',
-        onTap: () {
-          final banks = store.accountsOf(AccountType.bank);
-          if (banks.isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add a bank account first')));
-            return;
-          }
-          showAddTxn(context, kind: TxnKind.transfer, accountId: banks.first.id, toAccountId: card.id, amount: status.billed);
-        },
+        onTap: () => payCard(context, store, card, status),
       ));
     }
     items.sort((a, b) => a.due.compareTo(b.due));
@@ -193,7 +187,6 @@ class _BillsScreenState extends State<BillsScreen> {
   }
 
   List<Widget> _subscriptions(Store store) {
-    final today = dateOnly(DateTime.now());
     final subs = store.bills.where((b) => b.subscription && b.paidOn == null).toList();
     final yearly = subs.where((b) => b.everyMonths > 0).fold(0, (s, b) => s + b.amount * 12 ~/ b.everyMonths);
     return [
@@ -212,8 +205,8 @@ class _BillsScreenState extends State<BillsScreen> {
             title: b.name,
             subtitle: [shortDate(b.due), store.account(b.accountId)?.label].nonNulls.join(' · '),
             amount: money(b.amount),
-            extra: b.due.isAfter(today) ? _repeats[b.everyMonths] : 'Mark paid',
-            onTap: () => b.due.isAfter(today) ? _edit(context, b) : _markPaid(context, store, b),
+            extra: 'Mark paid',
+            onTap: () => _markPaid(context, store, b),
           ),
       ]),
     ];

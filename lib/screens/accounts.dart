@@ -6,6 +6,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'add_txn.dart';
+import 'cards.dart';
 
 IconData accountIcon(AccountType type) => switch (type) {
       AccountType.bank => appIcons[15],
@@ -27,6 +28,9 @@ final _sheetPeriod = PeriodState()..range = Range.all;
 
 Future<void> newAccount(BuildContext context) => Navigator.push(context, MaterialPageRoute<void>(settings: const RouteSettings(name: 'form'), builder: (_) => const _AccountForm(null)));
 
+String _billText(CardStatus status) =>
+    'Bill ${money(status.billed)} ${status.dueDate.isBefore(dateOnly(DateTime.now())) ? 'was due' : 'due'} ${shortDate(status.dueDate)}';
+
 Future<void> showAccountSheet(BuildContext context, String id) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -36,6 +40,7 @@ Future<void> showAccountSheet(BuildContext context, String id) => showModalBotto
         final a = store.account(id);
         if (a == null) return const SizedBox.shrink();
         final used = -balanceNow(a, store.txns).clamp(-1 << 52, 0);
+        final status = a.type == AccountType.card ? cardStatus(a, store.txns, DateTime.now()) : null;
         void jump(ValueNotifier<TxFilter> filter, int tab) {
           filter.value = TxFilter(accounts: {id});
           shellTab.value = tab;
@@ -75,6 +80,14 @@ Future<void> showAccountSheet(BuildContext context, String id) => showModalBotto
                     Text('Credit used: ${money(used)} of ${money(a.limit)}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
                   ]),
                 ),
+              if (status != null && status.billed > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Row(children: [
+                    Expanded(child: Text(_billText(status))),
+                    FilledButton(onPressed: () => payCard(sheet, store, a, status), child: const Text('Mark paid')),
+                  ]),
+                ),
               Padding(padding: const EdgeInsets.fromLTRB(16, 0, 8, 0), child: BalanceHistory(accounts: [a], period: _sheetPeriod)),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -108,13 +121,21 @@ class AccountsScreen extends StatelessWidget {
         onReorderItem: store.moveAccount,
         itemBuilder: (context, i) {
           final a = accounts[i];
+          final status = a.type == AccountType.card ? cardStatus(a, txns, DateTime.now()) : null;
+          final bill = status != null && status.billed > 0 ? status : null;
           return ListTile(
             key: ValueKey(a.id),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             leading: IconTile(iconOfAccount(a), colorOfAccount(a), size: 44),
             title: Text(a.numbered),
-            subtitle: Text(money(balanceNow(a, txns)), style: TextStyle(color: balanceNow(a, txns) < 0 ? expenseColor(context) : null)),
-            trailing: ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.drag_handle_rounded))),
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(money(balanceNow(a, txns)), style: TextStyle(color: balanceNow(a, txns) < 0 ? expenseColor(context) : null)),
+              if (bill != null) Text(_billText(bill), style: TextStyle(fontSize: 12, color: bill.dueDate.isBefore(dateOnly(DateTime.now())) ? expenseColor(context) : null)),
+            ]),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (bill != null) TextButton(onPressed: () => payCard(context, store, a, bill), child: const Text('Mark paid')),
+              ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.drag_handle_rounded))),
+            ]),
             onTap: () => showAccountSheet(context, a.id),
           );
         },
