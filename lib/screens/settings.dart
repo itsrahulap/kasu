@@ -14,7 +14,7 @@ import 'cash.dart';
 import 'edit_categories.dart';
 import 'salary.dart';
 
-Future<void> _importCsv(BuildContext context, Store store) async {
+Future<void> importFile(BuildContext context, Store store) async {
   final messenger = ScaffoldMessenger.of(context);
   String message;
   try {
@@ -85,7 +85,7 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(12), children: [
         group([
           row(Icons.brightness_6, 'Theme', () => _pickTheme(context, store), _themes[store.themeMode]),
-          row(Icons.upload_file, 'Import data', () => _importCsv(context, store), 'Backup or CSV file'),
+          row(Icons.upload_file, 'Import data', () => importFile(context, store), 'Backup or CSV file'),
           row(Icons.download_rounded, 'Export data', () => _exportBackup(context, store), 'Save a backup file'),
         ]),
         group([

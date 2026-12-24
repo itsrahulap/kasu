@@ -35,6 +35,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   Widget _body(BuildContext context, TxFilter filter) {
     final store = StoreScope.of(context);
+    if (store.txns.isEmpty) {
+      return const Column(children: [
+        TabBarTitle('Transactions'),
+        Expanded(child: EmptyState(title: 'No entries yet', text: 'Tap + to add your first expense or income.')),
+      ]);
+    }
     final q = _search.text.trim().toLowerCase();
     final span = _period.span(store.txns);
     final matching = store.txns.where((t) => filter.matches(t) && _matches(store, t, q)).toList();
@@ -63,6 +69,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Widget _list(List<Txn> txns) {
+    if (txns.isEmpty) return Center(child: Text('No entries in this period', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)));
     final rows = <Object>[];
     DateTime? day;
     for (final t in txns) {

@@ -5,6 +5,7 @@ import '../ledger.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'add_txn.dart';
 
 enum _Group {
   auto('Default'),
@@ -32,6 +33,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   Widget _body(BuildContext context, TxFilter filter) {
     final all = StoreScope.of(context).txns;
+    if (all.isEmpty) {
+      return Column(children: [
+        const TabBarTitle('Analytics'),
+        Expanded(
+          child: EmptyState(title: 'Nothing to analyse yet', text: 'Trends and averages appear after your first entries.', actions: [
+            FilledButton(onPressed: () => showAddTxn(context), child: const Text('Add entry')),
+          ]),
+        ),
+      ]);
+    }
     final today = dateOnly(DateTime.now());
     final span = _period.span(all);
     final matching = all.where(filter.matches).toList();

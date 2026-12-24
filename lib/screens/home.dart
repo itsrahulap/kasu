@@ -9,6 +9,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'accounts.dart';
+import 'add_txn.dart';
 import 'budget_detail.dart';
 import 'budgets.dart';
 import 'categories.dart';
@@ -197,8 +198,22 @@ class _HomeScreenState extends State<HomeScreen> {
           _ => _budgets(store, txns),
         };
     final shown = store.homeOrder.where((id) => !store.homeHidden.contains(id)).toList();
+    final title = TabBarTitle('Home', action: IconButton(tooltip: 'Settings', onPressed: () => _open(const SettingsScreen()), icon: const Icon(Icons.settings_rounded)));
+    if (txns.isEmpty && store.budgets.isEmpty && store.accounts.every((a) => a.opening == 0)) {
+      const tall = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size.fromHeight(48)));
+      return Column(children: [
+        title,
+        Expanded(
+          child: EmptyState(title: 'Welcome to Kasu', text: 'Track spending, cash, cards and bills.\nEverything stays on your phone.', actions: [
+            FilledButton.icon(style: tall, onPressed: () => showAddTxn(context), icon: const Icon(Icons.add_rounded), label: const Text('Add your first entry')),
+            FilledButton.tonalIcon(style: tall, onPressed: () => _open(const AccountsScreen()), icon: const Icon(Icons.account_balance_wallet_rounded), label: const Text('Set up accounts and balances')),
+            TextButton.icon(style: tall, onPressed: () => importFile(context, store), icon: const Icon(Icons.upload_file_rounded), label: const Text('Import data')),
+          ]),
+        ),
+      ]);
+    }
     return Column(children: [
-      TabBarTitle('Home', action: IconButton(tooltip: 'Settings', onPressed: () => _open(const SettingsScreen()), icon: const Icon(Icons.settings_rounded))),
+      title,
       Expanded(
         child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
           for (final id in shown) Padding(padding: const EdgeInsets.only(bottom: 8), child: card(id)),

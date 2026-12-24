@@ -58,6 +58,58 @@ class ScreenTitle extends StatelessWidget {
       );
 }
 
+class CardsArt extends StatelessWidget {
+  const CardsArt({super.key});
+  @override
+  Widget build(BuildContext context) {
+    Widget card(List<Color> colors, double turn, Offset at, [Widget? child]) => Transform.translate(
+          offset: at,
+          child: Transform.rotate(
+            angle: turn,
+            child: Container(
+              width: 116,
+              height: 76,
+              padding: const EdgeInsets.all(12),
+              alignment: Alignment.centerLeft,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors)),
+              child: child,
+            ),
+          ),
+        );
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 132,
+        child: Stack(alignment: Alignment.center, children: [
+          card(const [Color(0xFF5B7CFF), Color(0xFF8B3DFF)], -0.14, const Offset(-20, -18)),
+          card(const [Color(0xFF3DF5B0), Color(0xFF22C7E8)], 0.08, const Offset(18, 14),
+              Container(width: 22, height: 16, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)))),
+        ]),
+      ),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.title, required this.text, this.actions = const []});
+  final String title, text;
+  final List<Widget> actions;
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const CardsArt(),
+            const SizedBox(height: 24),
+            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            if (actions.isNotEmpty) const SizedBox(height: 28),
+            for (final action in actions) Padding(padding: const EdgeInsets.only(bottom: 8), child: action),
+          ]),
+        ),
+      );
+}
+
 class SectionCard extends StatelessWidget {
   const SectionCard({super.key, this.title, this.subtitle, this.trailing, this.onTap, this.children = const []});
   final String? title, subtitle;

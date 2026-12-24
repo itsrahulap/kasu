@@ -103,9 +103,21 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final total = _income ? income : expense;
     final color = _income ? incomeColor(context) : expenseColor(context);
 
+    final title = TabBarTitle('Categories',
+        action: IconButton(tooltip: 'Edit categories', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EditCategoriesScreen())), icon: const Icon(Icons.edit_rounded)));
+    if (all.isEmpty) {
+      return Column(children: [
+        title,
+        Expanded(
+          child: EmptyState(title: 'No spending yet', text: 'Add an entry to see where your money goes.', actions: [
+            FilledButton(onPressed: () => showAddTxn(context), child: const Text('Add entry')),
+          ]),
+        ),
+      ]);
+    }
+
     return Column(children: [
-      TabBarTitle('Categories',
-          action: IconButton(tooltip: 'Edit categories', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EditCategoriesScreen())), icon: const Icon(Icons.edit_rounded))),
+      title,
       PeriodHeader(state: _period, span: span, onChanged: () => setState(() {}), onFilter: () async {
         await showFilters(context, categoriesFilter);
         if (mounted) setState(() {});
