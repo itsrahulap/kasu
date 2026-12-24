@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'import_kosh.dart';
 import 'ledger.dart';
 import 'models.dart';
 
@@ -19,7 +20,17 @@ class Store extends ChangeNotifier {
   final Map<String, Txn> _txns = {};
   final Map<String, Bill> _bills = {};
   final Map<String, Budget> _budgets = {};
-  ThemeMode themeMode = ThemeMode.system;
+  ThemeMode themeMode = ThemeMode.dark;
+  List<String> homeOrder = ['balance', 'accounts', 'cashFlow', 'categories', 'budgets'];
+  Set<String> homeHidden = {};
+  Set<String> balanceAccounts = {};
+  List<Txn>? _sorted;
+
+  @override
+  void notifyListeners() {
+    _sorted = null;
+    super.notifyListeners();
+  }
 
   static Future<Store> open() async {
     final db = await openDatabase(join(await getDatabasesPath(), 'hisab.db'), version: 1,
@@ -42,8 +53,12 @@ class Store extends ChangeNotifier {
           store._bills[id] = Bill.fromJson(j);
         case 'budget':
           store._budgets[id] = Budget.fromJson(j);
-        case 'setting':
+        case 'setting' when id == 'theme':
           store.themeMode = ThemeMode.values.byName(j['theme'] as String);
+        case 'setting' when id == 'home':
+          store.homeOrder = (j['order'] as List).cast<String>();
+          store.homeHidden = (j['hidden'] as List).cast<String>().toSet();
+          store.balanceAccounts = (j['accounts'] as List).cast<String>().toSet();
       }
     }
     if (store._accounts.isEmpty) await store.saveAccount(Account(name: 'Cash', type: AccountType.cash));
@@ -51,7 +66,7 @@ class Store extends ChangeNotifier {
   }
 
   List<Account> get accounts => _accounts.values.toList();
-  List<Txn> get txns => _txns.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+  List<Txn> get txns => _sorted ??= List.unmodifiable(_txns.values.toList()..sort((a, b) => b.date.compareTo(a.date)));
   List<Bill> get bills => _bills.values.toList()..sort((a, b) => a.due.compareTo(b.due));
   List<Budget> get budgets => _budgets.values.toList();
   Account? account(String? id) => _accounts[id];
@@ -99,8 +114,15 @@ class Store extends ChangeNotifier {
     for (final t in fresh) {
       _txns[t.id] = t;
     }
+    final added = _addCategoriesOf(fresh);
+    if (added) await _saveCategories();
+    notifyListeners();
+    return fresh.length;
+  }
+
+  bool _addCategoriesOf(Iterable<Txn> txns) {
     var added = false;
-    for (final t in fresh.where((t) => t.kind != TxnKind.transfer)) {
+    for (final t in txns.where((t) => t.kind != TxnKind.transfer)) {
       final list = categoriesOf(t.kind);
       final i = list.indexWhere((c) => c.name == t.category);
       if (i < 0) {
@@ -111,9 +133,7 @@ class Store extends ChangeNotifier {
         added = true;
       }
     }
-    if (added) await _saveCategories();
-    notifyListeners();
-    return fresh.length;
+    return added;
   }
 
   List<Category> categoriesOf(TxnKind kind) => kind == TxnKind.income ? incomeCategories : expenseCategories;
@@ -213,6 +233,52 @@ class Store extends ChangeNotifier {
     } else {
       await saveBill(Bill(id: b.id, name: b.name, amount: b.amount, due: nextDue(b), everyMonths: b.everyMonths, anchorDay: b.anchorDay, accountId: b.accountId, autopay: b.autopay, subscription: b.subscription));
     }
+  }
+
+  Future<void> saveHome({List<String>? order, Set<String>? hidden, Set<String>? accounts}) {
+    homeOrder = order ?? homeOrder;
+    homeHidden = hidden ?? homeHidden;
+    balanceAccounts = accounts ?? balanceAccounts;
+    return _put('setting', 'home', {'order': homeOrder, 'hidden': homeHidden.toList(), 'accounts': balanceAccounts.toList()});
+  }
+
+  Future<int> importKosh(KoshData data) async {
+    final ids = <String, String>{};
+    for (final a in data.accounts) {
+      final old = _accounts.values.where((x) => x.name.toLowerCase() == a.name.toLowerCase()).firstOrNull;
+      ids[a.id] = old?.id ?? a.id;
+      await saveAccount(old == null
+          ? a
+          : Account(id: old.id, name: a.name, type: a.type, opening: a.opening, limit: old.limit, statementDay: old.statementDay, dueDay: old.dueDay, last4: a.last4, icon: a.icon, color: a.color));
+    }
+    String key(Txn t, String from) => '${t.kind.name}|${t.amount}|${t.date.millisecondsSinceEpoch ~/ 1000}|$from';
+    final have = <String, int>{};
+    for (final t in _txns.values) {
+      final k = key(t, t.accountId);
+      have[k] = (have[k] ?? 0) + 1;
+    }
+    final fresh = <Txn>[];
+    for (final t in data.txns) {
+      if (_txns.containsKey(t.id)) continue;
+      final from = ids[t.accountId]!, k = key(t, from);
+      if ((have[k] ?? 0) > 0) {
+        have[k] = have[k]! - 1;
+        continue;
+      }
+      fresh.add(Txn(id: t.id, kind: t.kind, amount: t.amount, date: t.date, accountId: from, toAccountId: ids[t.toAccountId], category: t.category, sub: t.sub, note: t.note, salary: t.salary));
+    }
+    expenseCategories = [...data.expense];
+    incomeCategories = [...data.income];
+    final added = await importAll(const [], fresh);
+    _addCategoriesOf(_txns.values);
+    await _saveCategories();
+    for (final b in data.budgets) {
+      for (final same in _budgets.values.where((x) => x.name == b.name && x.id != b.id).toList()) {
+        await deleteBudget(same.id);
+      }
+      await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, accounts: {for (final a in b.accounts) ?ids[a]}, categories: b.categories));
+    }
+    return added;
   }
 
   Future<void> setTheme(ThemeMode mode) {

@@ -31,18 +31,19 @@ double? evalExpr(String expr) {
   return result.isFinite ? result : null;
 }
 
-Future<void> showAddTxn(BuildContext context, {Txn? edit, TxnKind kind = TxnKind.expense, String? accountId, String? toAccountId, int? amount, bool salary = false, String? category}) =>
+Future<void> showAddTxn(BuildContext context, {Txn? edit, TxnKind kind = TxnKind.expense, String? accountId, String? toAccountId, int? amount, bool salary = false, String? category, DateTime? date}) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => _AddSheet(edit: edit, kind: kind, accountId: accountId, toAccountId: toAccountId, amount: amount, salary: salary, category: category),
+      builder: (_) => _AddSheet(edit: edit, kind: kind, accountId: accountId, toAccountId: toAccountId, amount: amount, salary: salary, category: category, date: date),
     );
 
 class _AddSheet extends StatefulWidget {
-  const _AddSheet({this.edit, required this.kind, this.accountId, this.toAccountId, this.amount, required this.salary, this.category});
+  const _AddSheet({this.edit, required this.kind, this.accountId, this.toAccountId, this.amount, required this.salary, this.category, this.date});
   final Txn? edit;
+  final DateTime? date;
   final TxnKind kind;
   final String? accountId, toAccountId, category;
   final int? amount;
@@ -53,7 +54,7 @@ class _AddSheet extends StatefulWidget {
 
 class _AddSheetState extends State<_AddSheet> {
   late var _kind = widget.edit?.kind ?? (widget.salary ? TxnKind.income : widget.kind);
-  late var _date = widget.edit?.date ?? DateTime.now();
+  late var _date = widget.edit?.date ?? widget.date ?? DateTime.now();
   late var _from = widget.edit?.accountId ?? widget.accountId;
   late var _to = widget.edit?.toAccountId ?? widget.toAccountId;
   late var _category = widget.edit?.category ?? (widget.salary ? 'Salary' : widget.category);

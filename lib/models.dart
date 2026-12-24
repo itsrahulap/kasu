@@ -56,19 +56,41 @@ class Bill {
 }
 
 const appColors = [
-  Color(0xFF6366F1), Color(0xFFEF4444), Color(0xFFEC4899), Color(0xFF0EA5E9), Color(0xFF22C55E), Color(0xFF66768E), Color(0xFF10B981), Color(0xFFF43F5E), Color(0xFFE32750), Color(0xFFF59E0B), Color(0xFF8B5CF6), Color(0xFFF97316), Color(0xFFD946EF), Color(0xFF3B82F6), Color(0xFF06B6D4), Color(0xFF14B8A6),
+  Color(0xFF6366F1), Color(0xFFEF4444), Color(0xFFEC4899), Color(0xFF0EA5E9), Color(0xFF22C55E), Color(0xFF66768E),
+  Color(0xFF10B981), Color(0xFFF43F5E), Color(0xFFE32750), Color(0xFFF59E0B), Color(0xFF8B5CF6), Color(0xFFF97316),
+  Color(0xFFD946EF), Color(0xFF3B82F6), Color(0xFF06B6D4), Color(0xFF14B8A6), Color(0xFFEF590C), Color(0xFF516178),
+  Color(0xFF059C6D), Color(0xFFA855F7), Color(0xFF346DEC), Color(0xFF5B52E6), Color(0xFFDC2F7C), Color(0xFF64748B),
+  Color(0xFFA78BFA), Color(0xFF973BEA), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFFDC2626), Color(0xFF475569),
+  Color(0xFFC026D3), Color(0xFFEAB308), Color(0xFF059669), Color(0xFF16A84C),
+];
+
+const iconNames = [
+  'dining', 'home', 'shopping', 'car', 'bills', 'other', 'family', 'giving', 'leisure', 'motorbike',
+  'savings', 'group', 'work', 'salary', 'gift', 'bank', 'cash', 'card', 'wallet', 'grocery',
+  'cafe', 'flight', 'bus', 'health', 'school', 'pets', 'stroller', 'fitness', 'phone', 'wifi',
+  'bolt', 'water', 'checkroom', 'computer', 'handyman', 'target', 'storefront', 'alarm', 'cart', 'shipping',
+  'taxi', 'takeoff', 'house', 'paint', 'call', 'globe', 'heart', 'receipt', 'fuel', 'parking',
+  'thumb', 'theaters', 'game', 'beach', 'face', 'emoji', 'infinity', 'soup', 'repeat', 'movie',
+  'music', 'train',
 ];
 
 const appIcons = [
-  IconData(0xe000, fontFamily: 'Kanakku'), IconData(0xe001, fontFamily: 'Kanakku'), IconData(0xe002, fontFamily: 'Kanakku'), IconData(0xe003, fontFamily: 'Kanakku'),
-  IconData(0xe004, fontFamily: 'Kanakku'), IconData(0xe005, fontFamily: 'Kanakku'), IconData(0xe006, fontFamily: 'Kanakku'), IconData(0xe007, fontFamily: 'Kanakku'),
-  IconData(0xe008, fontFamily: 'Kanakku'), IconData(0xe009, fontFamily: 'Kanakku'), IconData(0xe00a, fontFamily: 'Kanakku'), IconData(0xe00b, fontFamily: 'Kanakku'),
-  IconData(0xe00c, fontFamily: 'Kanakku'), IconData(0xe00d, fontFamily: 'Kanakku'), IconData(0xe00e, fontFamily: 'Kanakku'), IconData(0xe00f, fontFamily: 'Kanakku'),
-  IconData(0xe010, fontFamily: 'Kanakku'), IconData(0xe011, fontFamily: 'Kanakku'), IconData(0xe012, fontFamily: 'Kanakku'), IconData(0xe013, fontFamily: 'Kanakku'),
-  IconData(0xe014, fontFamily: 'Kanakku'), IconData(0xe015, fontFamily: 'Kanakku'), IconData(0xe016, fontFamily: 'Kanakku'), IconData(0xe017, fontFamily: 'Kanakku'),
-  IconData(0xe018, fontFamily: 'Kanakku'), IconData(0xe019, fontFamily: 'Kanakku'), IconData(0xe01a, fontFamily: 'Kanakku'), IconData(0xe01b, fontFamily: 'Kanakku'),
-  IconData(0xe01c, fontFamily: 'Kanakku'), IconData(0xe01d, fontFamily: 'Kanakku'), IconData(0xe01e, fontFamily: 'Kanakku'), IconData(0xe01f, fontFamily: 'Kanakku'),
-  IconData(0xe020, fontFamily: 'Kanakku'), IconData(0xe021, fontFamily: 'Kanakku'), IconData(0xe022, fontFamily: 'Kanakku'), IconData(0xe023, fontFamily: 'Kanakku'),
+  Icons.local_dining_rounded, Icons.home_rounded, Icons.local_mall_rounded, Icons.directions_car_rounded,
+  Icons.request_quote_rounded, Icons.more_horiz_rounded, Icons.volunteer_activism_rounded, Icons.sentiment_dissatisfied_rounded,
+  Icons.auto_awesome_rounded, Icons.two_wheeler_rounded, Icons.savings_rounded, Icons.groups_rounded,
+  Icons.work_rounded, Icons.payments_rounded, Icons.card_giftcard_rounded, Icons.account_balance_rounded,
+  Icons.payments_rounded, Icons.credit_card_rounded, Icons.account_balance_wallet_rounded, Icons.local_grocery_store_rounded,
+  Icons.local_cafe_rounded, Icons.flight_rounded, Icons.directions_bus_rounded, Icons.local_hospital_rounded,
+  Icons.school_rounded, Icons.pets_rounded, Icons.child_friendly_rounded, Icons.fitness_center_rounded,
+  Icons.phone_android_rounded, Icons.wifi_rounded, Icons.bolt_rounded, Icons.water_drop_rounded,
+  Icons.checkroom_rounded, Icons.computer_rounded, Icons.handyman_rounded, Icons.track_changes_rounded,
+  Icons.storefront_rounded, Icons.alarm_rounded, Icons.shopping_cart_rounded, Icons.local_shipping_rounded,
+  Icons.local_taxi_rounded, Icons.flight_takeoff_rounded, Icons.house_rounded, Icons.format_paint_rounded,
+  Icons.call_rounded, Icons.public_rounded, Icons.favorite_rounded, Icons.receipt_rounded,
+  Icons.local_gas_station_rounded, Icons.local_parking_rounded, Icons.thumb_up_rounded, Icons.theaters_rounded,
+  Icons.sports_esports_rounded, Icons.beach_access_rounded, Icons.face_rounded, Icons.emoji_emotions_rounded,
+  Icons.all_inclusive_rounded, Icons.soup_kitchen_rounded, Icons.autorenew_rounded, Icons.movie_rounded,
+  Icons.music_note_rounded, Icons.train_rounded,
 ];
 
 enum Period { day, week, month, year, once }

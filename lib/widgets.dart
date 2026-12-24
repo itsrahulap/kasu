@@ -1,38 +1,46 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'period.dart';
 import 'store.dart';
 import 'theme.dart';
+
+export 'period.dart';
 
 class StoreScope extends InheritedNotifier<Store> {
   const StoreScope({super.key, required Store store, required super.child}) : super(notifier: store);
   static Store of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<StoreScope>()!.notifier!;
 }
 
-const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 String shortDate(DateTime d) => '${d.day} ${monthNames[d.month - 1].substring(0, 3)}';
 String monthLabel(DateTime d) => '${monthNames[d.month - 1]} ${d.year}';
 String clock(DateTime d) => '${d.hour % 12 == 0 ? 12 : d.hour % 12}:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
 
-String money(int paise) {
+String money(int paise, {bool sign = false}) {
   final abs = paise.abs();
-  final digits = '${abs ~/ 100}';
-  var whole = digits;
-  if (digits.length > 3) {
-    final head = digits.substring(0, digits.length - 3).replaceAllMapped(RegExp(r'\B(?=(\d{2})+(?!\d))'), (_) => ',');
-    whole = '$head,${digits.substring(digits.length - 3)}';
-  }
+  final whole = '${abs ~/ 100}'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
   final fraction = abs % 100 == 0 ? '' : '.${(abs % 100).toString().padLeft(2, '0')}';
-  return '${paise < 0 ? '−' : ''}₹$whole$fraction';
+  return '${paise < 0 ? '-' : (sign && paise > 0 ? '+' : '')}$whole$fraction₹';
 }
 
 int? parseMoney(String text) {
-  final value = double.tryParse(text.replaceAll(',', '').trim());
+  final value = double.tryParse(text.replaceAll(RegExp(r'[,\s]'), '').trim());
   return value == null || value < 0 || !value.isFinite ? null : (value * 100).round();
+}
+
+String axisLabel(double paise) {
+  final r = paise / 100, a = r.abs();
+  var body = '${a.toInt()}';
+  if (a >= 10000) {
+    final tenths = a ~/ 100;
+    body = '${tenths % 10 == 0 ? tenths ~/ 10 : tenths / 10}k';
+  }
+  return '${r < 0 ? '-' : ''}$body₹';
 }
 
 class ScreenTitle extends StatelessWidget {
@@ -62,19 +70,19 @@ class SectionCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (title != null)
                 Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                      if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      Text(title!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                      if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ]),
                   ),
-                  trailing ?? (onTap != null ? const Icon(Icons.chevron_right) : const SizedBox.shrink()),
+                  trailing ?? (onTap != null ? const Icon(Icons.chevron_right_rounded) : const SizedBox.shrink()),
                 ]),
-              if (title != null && children.isNotEmpty) const SizedBox(height: 12),
+              if (title != null && children.isNotEmpty) const SizedBox(height: 8),
               ...children,
             ]),
           ),
@@ -133,31 +141,33 @@ class ItemRow extends StatelessWidget {
 }
 
 class CashFlowCard extends StatelessWidget {
-  const CashFlowCard({super.key, required this.subtitle, required this.income, required this.expense});
+  const CashFlowCard({super.key, required this.subtitle, required this.income, required this.expense, this.trailing, this.onTap});
   final String subtitle;
   final int income, expense;
+  final Widget? trailing;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    Widget line(IconData icon, Color color, String label, int value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+    Widget line(IconData? icon, Color color, String label, int value, Color valueColor) => SizedBox(
+          height: 28,
           child: Row(children: [
-            CircleAvatar(radius: 9, backgroundColor: color, child: Icon(icon, size: 13, color: Colors.white)),
-            const SizedBox(width: 8),
-            Expanded(child: Text(label)),
-            Text(money(value), style: TextStyle(color: color)),
+            SizedBox(width: 24, child: icon == null ? null : Align(alignment: Alignment.centerLeft, child: CircleAvatar(radius: 10, backgroundColor: color, child: Icon(icon, size: 14, color: Colors.white)))),
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+            Text(money(value), style: TextStyle(fontSize: 14, color: valueColor)),
           ]),
         );
-    return SectionCard(title: 'Cash flow', subtitle: subtitle, children: [
-      line(Icons.arrow_upward, incomeColor(context), 'Income', income),
-      line(Icons.arrow_downward, expenseColor(context), 'Expenses', expense),
-      const Divider(),
-      Row(children: [const Expanded(child: Text('Total:')), Text(money(income - expense), style: const TextStyle(fontWeight: FontWeight.w600))]),
+    final total = income - expense;
+    return SectionCard(title: 'Cash flow', subtitle: subtitle, trailing: trailing, onTap: onTap, children: [
+      line(Icons.arrow_upward_rounded, incomeColor(context), 'Income', income, incomeColor(context)),
+      line(Icons.arrow_downward_rounded, expenseColor(context), 'Expenses', expense, expenseColor(context)),
+      const Divider(height: 9),
+      line(null, Colors.transparent, 'Total:', total, total < 0 ? expenseColor(context) : incomeColor(context)),
     ]);
   }
 }
 
 class Donut extends StatelessWidget {
-  const Donut({super.key, required this.parts, required this.center, this.size = 110, this.stroke = 14});
+  const Donut({super.key, required this.parts, required this.center, this.size = 99, this.stroke = 6});
   final List<(int, Color)> parts;
   final Widget center;
   final double size, stroke;
@@ -185,89 +195,175 @@ class _DonutPainter extends CustomPainter {
       canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = empty);
       return;
     }
-    var start = -math.pi / 2;
+    var start = math.pi;
     for (final (value, color) in parts) {
       final sweep = value / total * math.pi * 2;
-      canvas.drawArc(rect, start, parts.length > 1 ? math.max(0, sweep - 0.03) : sweep, false, paint..color = color);
+      canvas.drawArc(rect, start, parts.length > 1 ? math.max(0.01, sweep - 0.035) : sweep, false, paint..color = color);
       start += sweep;
     }
   }
 
   @override
-  bool shouldRepaint(_DonutPainter old) => true;
+  bool shouldRepaint(_DonutPainter old) => !listEquals(old.parts, parts) || old.empty != empty;
 }
 
-class TrendChart extends StatelessWidget {
-  const TrendChart({super.key, required this.series, required this.labels, this.height = 180});
+class TrendChart extends StatefulWidget {
+  const TrendChart({super.key, required this.series, required this.labels, this.height = 160, this.negative, this.pointLabel, this.rows = 4});
   final List<(List<int>, Color)> series;
   final List<String> labels;
   final double height;
+  final Color? negative;
+  final String Function(int index)? pointLabel;
+  final int rows;
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: _TrendPainter(series, labels, Theme.of(context).colorScheme.outlineVariant, Theme.of(context).colorScheme.onSurfaceVariant),
+  State<TrendChart> createState() => _TrendChartState();
+}
+
+class _TrendChartState extends State<TrendChart> {
+  int? _selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.series.isEmpty ? 0 : widget.series.first.$1.length;
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(builder: (context, box) {
+      void pick(Offset at) {
+        if (widget.pointLabel == null || count < 2) return;
+        setState(() => _selected = ((at.dx - 52) / (box.maxWidth - 64) * (count - 1)).round().clamp(0, count - 1));
+      }
+
+      void clear() => setState(() => _selected = null);
+      return GestureDetector(
+        onTapDown: (d) => pick(d.localPosition),
+        onTapUp: (_) => clear(),
+        onTapCancel: clear,
+        onHorizontalDragUpdate: (d) => pick(d.localPosition),
+        onHorizontalDragEnd: (_) => clear(),
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size(box.maxWidth, widget.height),
+            painter: _TrendPainter(widget, _selected != null && _selected! < count ? _selected : null, scheme.onSurface, scheme.secondaryContainer),
+          ),
         ),
       );
+    });
+  }
 }
 
 class _TrendPainter extends CustomPainter {
-  _TrendPainter(this.series, this.labels, this.grid, this.text);
-  final List<(List<int>, Color)> series;
-  final List<String> labels;
-  final Color grid, text;
+  _TrendPainter(this.chart, this.selected, this.text, this.bubble);
+  final TrendChart chart;
+  final int? selected;
+  final Color text, bubble;
 
-  void _write(Canvas canvas, String s, Offset at, {double align = 0}) {
-    final painter = TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: 11, color: text)), textDirection: TextDirection.ltr)..layout();
-    painter.paint(canvas, at - Offset(painter.width * align, painter.height / 2));
-  }
+  TextPainter _layout(String s) => TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: 12, color: text)), textDirection: TextDirection.ltr)..layout();
 
-  String _axis(double paise) {
-    final r = paise / 100;
-    if (r.abs() >= 100000) return '₹${(r / 100000).toStringAsFixed(1)}L';
-    if (r.abs() >= 1000) return '₹${(r / 1000).toStringAsFixed(0)}k';
-    return '₹${r.toStringAsFixed(0)}';
+  Path _curve(List<Offset> p) {
+    final path = Path()..moveTo(p.first.dx, p.first.dy);
+    final n = p.length;
+    final d = [for (var i = 0; i < n - 1; i++) (p[i + 1].dy - p[i].dy) / math.max(0.001, p[i + 1].dx - p[i].dx)];
+    final m = [for (var i = 0; i < n; i++) i == 0 ? d.first : (i == n - 1 ? d.last : (d[i - 1] * d[i] <= 0 ? 0.0 : (d[i - 1] + d[i]) / 2))];
+    for (var i = 0; i < n - 1; i++) {
+      if (d[i] == 0) {
+        m[i] = 0;
+        m[i + 1] = 0;
+        continue;
+      }
+      final a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+      if (h > 9) {
+        final t = 3 / math.sqrt(h);
+        m[i] = t * a * d[i];
+        m[i + 1] = t * b * d[i];
+      }
+    }
+    for (var i = 0; i < n - 1; i++) {
+      final dx = (p[i + 1].dx - p[i].dx) / 3;
+      path.cubicTo(p[i].dx + dx, p[i].dy + m[i] * dx, p[i + 1].dx - dx, p[i + 1].dy - m[i + 1] * dx, p[i + 1].dx, p[i + 1].dy);
+    }
+    return path;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = 44.0, bottom = 20.0, top = 6.0;
-    final all = series.expand((s) => s.$1);
-    var low = all.fold(0, math.min).toDouble();
-    var high = all.fold(0, math.max).toDouble();
-    if (high == low) high = low + 100000;
-    final w = size.width - left, h = size.height - bottom - top;
-    double y(num v) => top + h - (v - low) / (high - low) * h;
-    for (var i = 0; i <= 3; i++) {
-      final v = low + (high - low) * i / 3;
-      canvas.drawLine(Offset(left, y(v)), Offset(size.width, y(v)), Paint()..color = grid);
-      _write(canvas, _axis(v), Offset(left - 6, y(v)), align: 1);
-    }
-    for (var i = 0; i < labels.length; i++) {
-      final f = labels.length == 1 ? 0.0 : i / (labels.length - 1);
-      _write(canvas, labels[i], Offset(left + w * f, size.height - 7), align: f);
-    }
-    for (final (values, color) in series) {
-      if (values.isEmpty) continue;
-      final points = values.length == 1 ? [values.first, values.first] : values;
-      double x(num i) => left + w * i / (points.length - 1);
-      final path = Path()..moveTo(x(0), y(points.first));
-      for (var i = 1; i < points.length; i++) {
-        path.cubicTo(x(i - 0.5), y(points[i - 1]), x(i - 0.5), y(points[i]), x(i), y(points[i]));
+    var min = 0.0, max = 0.0, first = true;
+    for (final (values, _) in chart.series) {
+      for (final v in values) {
+        if (first || v < min) min = v.toDouble();
+        if (first || v > max) max = v.toDouble();
+        first = false;
       }
-      final area = Path.from(path)
-        ..lineTo(x(points.length - 1), y(low))
-        ..lineTo(x(0), y(low))
-        ..close();
-      canvas.drawPath(area, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: 0.25), color.withValues(alpha: 0)]).createShader(Offset.zero & size));
-      canvas.drawPath(
-          path,
-          Paint()
-            ..color = color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2);
     }
+    if (first) return;
+    final top = math.max(math.max(min.abs(), max.abs()), 100.0);
+    final unit = math.max(100.0, math.pow(10, (math.log(top) / math.ln10).floor() - 1).toDouble());
+    var low = (min / unit).floorToDouble() * unit, high = (max / unit).ceilToDouble() * unit;
+    if (high == low) {
+      low -= unit;
+      high += unit;
+    }
+    const left = 52.0, right = 12.0, head = 8.0, foot = 23.0;
+    final w = size.width - left - right, bottom = size.height - foot;
+    double y(num v) => bottom - (v - low) / (high - low) * (bottom - head);
+    final steps = chart.rows - 1;
+    for (var i = 0; i <= steps; i++) {
+      final v = low + (high - low) * (steps - i) / steps;
+      final t = _layout(axisLabel(v));
+      t.paint(canvas, Offset(left - 8 - t.width, head + (bottom - head) * i / steps - t.height / 2));
+    }
+    for (var i = 0; i < chart.labels.length; i++) {
+      final f = chart.labels.length == 1 ? 0.0 : i / (chart.labels.length - 1);
+      final t = _layout(chart.labels[i]);
+      t.paint(canvas, Offset((left + w * f - t.width / 2).clamp(0.0, size.width - t.width), size.height - t.height));
+    }
+    final zero = y(0).clamp(head, bottom).toDouble();
+    double x(int i, int n) => n == 1 ? left : left + w * i / (n - 1);
+    for (final (values, color) in chart.series) {
+      if (values.isEmpty) continue;
+      final points = values.length == 1 ? [Offset(left, y(values.first)), Offset(left + w, y(values.first))] : [for (var i = 0; i < values.length; i++) Offset(x(i, values.length), y(values[i]))];
+      final line = _curve(points);
+      final area = Path.from(line)
+        ..lineTo(points.last.dx, zero)
+        ..lineTo(points.first.dx, zero)
+        ..close();
+      void draw(Color c, double from, double to, bool down) {
+        canvas.drawPath(
+            area,
+            Paint()
+              ..shader = LinearGradient(begin: down ? Alignment.topCenter : Alignment.bottomCenter, end: down ? Alignment.bottomCenter : Alignment.topCenter, colors: [c.withValues(alpha: 0.3), c.withValues(alpha: 0)])
+                  .createShader(Rect.fromLTRB(left, from, size.width, math.max(to, from + 1))));
+        canvas.drawPath(
+            line,
+            Paint()
+              ..color = c
+              ..style = PaintingStyle.stroke
+              ..strokeCap = StrokeCap.round
+              ..strokeWidth = 2);
+      }
+
+      final negative = chart.negative;
+      if (negative != null && zero > head && zero < bottom) {
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(0, 0, size.width, zero));
+        draw(color, head, zero, true);
+        canvas.restore();
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(0, zero, size.width, size.height));
+        draw(negative, zero, bottom, false);
+        canvas.restore();
+      } else {
+        draw(negative != null && zero <= head ? negative : color, head, bottom, true);
+      }
+    }
+    final sel = selected;
+    if (sel == null || chart.pointLabel == null) return;
+    final (values, color) = chart.series.first;
+    final at = Offset(x(sel, values.length), y(values[sel]));
+    canvas.drawLine(Offset(at.dx, head), Offset(at.dx, bottom), Paint()..color = text.withValues(alpha: 0.5));
+    canvas.drawCircle(at, 4, Paint()..color = color);
+    final t = _layout(chart.pointLabel!(sel));
+    final bx = (at.dx - t.width / 2 - 6).clamp(0.0, size.width - t.width - 12);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bx, 0, t.width + 12, t.height + 6), const Radius.circular(8)), Paint()..color = bubble);
+    t.paint(canvas, Offset(bx + 6, 3));
   }
 
   @override

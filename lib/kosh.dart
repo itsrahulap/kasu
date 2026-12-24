@@ -1,0 +1,308 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'models.dart';
+import 'screens/accounts.dart';
+import 'screens/add_txn.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+final shellTab = ValueNotifier<int>(0);
+final txFilter = ValueNotifier<TxFilter>(const TxFilter());
+final analyticsFilter = ValueNotifier<TxFilter>(const TxFilter());
+
+class TabBarTitle extends StatelessWidget {
+  const TabBarTitle(this.title, {super.key, this.action});
+  final String title;
+  final Widget? action;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 64,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 16, right: 4),
+          child: Row(children: [Expanded(child: Text(title, style: const TextStyle(fontSize: 22))), ?action]),
+        ),
+      );
+}
+
+class PeriodHeader extends StatelessWidget {
+  const PeriodHeader({super.key, required this.state, required this.span, required this.onChanged, required this.onFilter});
+  final PeriodState state;
+  final Span span;
+  final VoidCallback onChanged, onFilter;
+
+  void _step(int by) {
+    state.offset += by;
+    onChanged();
+  }
+
+  Future<void> _pick(BuildContext context) async {
+    final txns = StoreScope.of(context).txns;
+    final first = txns.isEmpty ? DateTime.now() : txns.last.date;
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) {
+        Widget option(Range range, String name, [IconData? icon]) => ListTile(
+              leading: icon == null ? null : Icon(icon),
+              title: Text(name),
+              subtitle: icon == null ? Text(Span.of(range, 0, DateTime.now(), first).label) : null,
+              trailing: state.custom == null && state.range == range && state.offset == 0 ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(c, range),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              option(Range.day, 'Today'),
+              option(Range.week, 'This week'),
+              option(Range.month, 'This month'),
+              option(Range.year, 'This year'),
+              const Divider(),
+              option(Range.all, 'All time', Icons.all_inclusive_rounded),
+              option(Range.custom, 'Custom', Icons.calendar_month_rounded),
+            ]),
+          ),
+        );
+      },
+    );
+    if (picked is! Range || !context.mounted) return;
+    if (picked == Range.custom) {
+      final chosen = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: DateTime(2100));
+      if (chosen == null) return;
+      state.custom = Span(Range.custom, chosen.start, chosen.end);
+    } else {
+      state.custom = null;
+      state.range = picked;
+    }
+    state.offset = 0;
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 48,
+        child: Row(children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => _pick(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 12),
+                child: Row(children: [
+                  const Icon(Icons.date_range_rounded, size: 18),
+                  const SizedBox(width: 14),
+                  Flexible(child: Text(span.label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+                ]),
+              ),
+            ),
+          ),
+          IconButton(tooltip: 'Previous period', onPressed: state.canStep ? () => _step(-1) : null, icon: const Icon(Icons.chevron_left_rounded)),
+          IconButton(tooltip: 'Next period', onPressed: state.canStep ? () => _step(1) : null, icon: const Icon(Icons.chevron_right_rounded)),
+          IconButton(tooltip: 'Filters', onPressed: onFilter, icon: const Icon(Icons.filter_list_rounded)),
+        ]),
+      );
+}
+
+Future<void> showFilters(BuildContext context, ValueNotifier<TxFilter> filter) => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _FilterSheet(filter),
+    );
+
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet(this.filter);
+  final ValueNotifier<TxFilter> filter;
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late final _kinds = {...widget.filter.value.kinds};
+  late final _accounts = {...widget.filter.value.accounts};
+  late final _categories = {...widget.filter.value.categories};
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    Widget chips<T>(Set<T> set, List<(T, String)> options) => Wrap(spacing: 8, children: [
+          for (final (value, name) in options)
+            FilterChip(label: Text(name), selected: set.contains(value), onSelected: (on) => setState(() => on ? set.add(value) : set.remove(value))),
+        ]);
+    const heading = TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 3);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                chips(_kinds, const [(TxnKind.income, 'Income'), (TxnKind.expense, 'Expense'), (TxnKind.transfer, 'Transfer')]),
+                const Text('Accounts', style: heading),
+                chips(_accounts, [for (final a in store.accounts) (a.id, a.name)]),
+                const Text('Categories', style: heading),
+                chips(_categories, [for (final name in {for (final c in [...expenseCategories, ...incomeCategories]) c.name}) (name, name)]),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () {
+              widget.filter.value = TxFilter(kinds: _kinds, accounts: _accounts, categories: _categories);
+              Navigator.pop(context);
+            },
+            child: const Text('Apply'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class FilterChipRow extends StatelessWidget {
+  const FilterChipRow(this.filter, {super.key});
+  final ValueNotifier<TxFilter> filter;
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final f = filter.value;
+    final chips = <(String, TxFilter)>[
+      for (final k in f.kinds) (k.name, TxFilter(kinds: {...f.kinds}..remove(k), accounts: f.accounts, categories: f.categories)),
+      for (final c in f.categories) (c, TxFilter(kinds: f.kinds, accounts: f.accounts, categories: {...f.categories}..remove(c))),
+      for (final a in f.accounts) (store.account(a)?.name ?? '?', TxFilter(kinds: f.kinds, accounts: {...f.accounts}..remove(a), categories: f.categories)),
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Wrap(spacing: 8, children: [for (final (name, without) in chips) InputChip(label: Text(name), onDeleted: () => filter.value = without)]),
+    );
+  }
+}
+
+class SummaryRow extends StatelessWidget {
+  const SummaryRow(this.txns, {super.key});
+  final List<Txn> txns;
+  @override
+  Widget build(BuildContext context) {
+    var income = 0, expense = 0;
+    for (final t in txns) {
+      if (t.kind == TxnKind.income) income += t.amount;
+      if (t.kind == TxnKind.expense) expense += t.amount;
+    }
+    Widget cell(String text, Color color) => Expanded(child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: color)));
+    return SizedBox(
+      height: 26,
+      child: Row(children: [
+        cell(money(income), incomeColor(context)),
+        cell(money(expense), expenseColor(context)),
+        cell('∑ ${money(income - expense)}', income < expense ? expenseColor(context) : incomeColor(context)),
+      ]),
+    );
+  }
+}
+
+class TxRow extends StatelessWidget {
+  const TxRow(this.txn, {super.key});
+  final Txn txn;
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final transfer = txn.kind == TxnKind.transfer;
+    final category = categoryOf(txn.category);
+    Widget line(String? id) {
+      final a = store.account(id);
+      if (a == null) return const SizedBox.shrink();
+      final color = colorOfAccount(a);
+      return Row(children: [
+        Icon(iconOfAccount(a), size: 12, color: color),
+        const SizedBox(width: 2),
+        Flexible(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: color))),
+      ]);
+    }
+
+    return InkWell(
+      onTap: () => showAddTxn(context, edit: txn),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(children: [
+            Stack(clipBehavior: Clip.none, children: [
+              if (transfer) IconTile(Icons.redo_rounded, scheme.secondaryContainer, round: true) else IconTile(category.icon, category.color),
+              if (!transfer && txn.sub.isNotEmpty)
+                Positioned(
+                  right: -6,
+                  bottom: -6,
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(color: scheme.surface, shape: BoxShape.circle),
+                    child: IconTile(category.iconFor(txn.sub), category.colorFor(txn.sub), size: 16, round: true),
+                  ),
+                ),
+            ]),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (transfer) ...[line(txn.accountId), line(txn.toAccountId)] else ...[
+                  Text(txn.sub.isEmpty ? txn.category : '${txn.category} • ${txn.sub}', style: const TextStyle(fontSize: 14)),
+                  line(txn.accountId),
+                ],
+                if (txn.note.isNotEmpty) Text(txn.note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(money(txn.amount), style: TextStyle(fontSize: 14, color: transfer ? scheme.onSurface : (txn.kind == TxnKind.income ? incomeColor(context) : expenseColor(context)))),
+              Text(clock(txn.date), style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class ShareRow extends StatelessWidget {
+  const ShareRow({super.key, required this.icon, required this.color, required this.name, required this.amount, required this.total, required this.amountColor, this.onTap});
+  final IconData icon;
+  final Color color, amountColor;
+  final String name;
+  final int amount, total;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final share = total > 0 ? amount / total : 0.0;
+    final fill = math.max(1, (share * 1000).round());
+    Widget pill(int flex, Color c) => Expanded(flex: flex, child: Container(height: 8, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4))));
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 64,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            IconTile(icon, color, size: 40, round: true),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Row(children: [
+                  Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16))),
+                  Text(money(amount), style: TextStyle(fontSize: 16, color: amountColor)),
+                ]),
+                const SizedBox(height: 4),
+                Row(children: [
+                  pill(fill, color),
+                  if (fill < 1000) ...[const SizedBox(width: 4), pill(1000 - fill, Theme.of(context).colorScheme.outlineVariant)],
+                  SizedBox(width: 40, child: Text(share > 0 && share < 0.01 ? '<1%' : '${(share * 100).toInt()}%', textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
