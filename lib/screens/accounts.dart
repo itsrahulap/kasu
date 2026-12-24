@@ -160,6 +160,7 @@ class _AccountFormState extends State<_AccountForm> {
   late final _name = TextEditingController(text: widget.account?.name);
   late final _short = TextEditingController(text: widget.account?.shortName);
   final _balance = TextEditingController();
+  String _prefill = '';
   late final _limit = TextEditingController(text: _plain(widget.account?.limit ?? 0));
   late final _statement = TextEditingController(text: '${widget.account?.statementDay ?? 1}');
   late final _due = TextEditingController(text: '${widget.account?.dueDay ?? 1}');
@@ -180,6 +181,7 @@ class _AccountFormState extends State<_AccountForm> {
     final current = balanceNow(a, StoreScope.of(context).txns);
     _moved = current - a.opening;
     _balance.text = _plain(a.type == AccountType.card ? -current : current);
+    _prefill = _balance.text;
   }
 
   @override
@@ -200,6 +202,8 @@ class _AccountFormState extends State<_AccountForm> {
     return value == null ? null : (negative ? -value : value);
   }
 
+  int _spent(int entered) => _balance.text == _prefill ? entered : entered.abs();
+
   Future<void> _save() async {
     if (_saving || !_form.currentState!.validate()) return;
     _saving = true;
@@ -210,7 +214,7 @@ class _AccountFormState extends State<_AccountForm> {
       id: widget.account?.id,
       name: _name.text.trim(),
       type: _type,
-      opening: (card ? -entered : entered) - _moved,
+      opening: (card ? -_spent(entered) : entered) - _moved,
       limit: card ? _signed(_limit.text)! : 0,
       statementDay: card ? int.parse(_statement.text) : 1,
       dueDay: card ? int.parse(_due.text) : 1,
@@ -266,7 +270,7 @@ class _AccountFormState extends State<_AccountForm> {
     const decimal = TextInputType.numberWithOptions(decimal: true, signed: true);
     final card = _type == AccountType.card;
     final entered = _signed(_balance.text) ?? 0;
-    final available = card ? (_signed(_limit.text) ?? 0) - entered : entered;
+    final available = card ? (_signed(_limit.text) ?? 0) - _spent(entered) : entered;
     return Scaffold(
       appBar: AppBar(title: Text(widget.account == null ? 'New account' : 'Edit account'), actions: [
         IconButton(tooltip: 'Save', onPressed: _save, icon: const Icon(Icons.check)),
@@ -309,7 +313,7 @@ class _AccountFormState extends State<_AccountForm> {
           const SizedBox(height: 12),
           _field(_short, 'Short name (optional)', maxLength: 16),
           const Divider(height: 20),
-          _field(_balance, card ? 'Amount owed now' : 'Current balance', check: _amount, keyboard: decimal),
+          _field(_balance, card ? 'Amount spent' : 'Current balance', check: _amount, keyboard: decimal),
           if (card) _field(_limit, 'Credit limit', check: (v) => (_signed(v) ?? -1) < 0 ? 'Enter an amount' : null, keyboard: decimal),
           Container(
             padding: const EdgeInsets.all(16),
