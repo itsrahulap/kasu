@@ -15,7 +15,22 @@ import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final store = await Store.open();
+  final Store store;
+  try {
+    store = await Store.open();
+  } catch (e) {
+    runApp(MaterialApp(
+      home: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: SingleChildScrollView(child: Text('Kasu could not read its data.\n\nYour records are still on this phone. Do not uninstall the app or clear its storage.\n\n$e')),
+          ),
+        ),
+      ),
+    ));
+    return;
+  }
   syncHomeWidgets(store);
   runApp(KasuApp(store: store));
 }
@@ -49,11 +64,15 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   static const _screens = [HomeScreen(), CategoriesScreen(), AnalyticsScreen(), TransactionsScreen()];
   late final AppLifecycleListener _lifecycle;
+  var _budgetsOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _fromWidget);
+    _lifecycle = AppLifecycleListener(onResume: () {
+      pushHomeWidgets(StoreScope.of(context));
+      _fromWidget();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _fromWidget());
   }
 
@@ -71,7 +90,15 @@ class _ShellState extends State<Shell> {
       return;
     }
     if (!mounted) return;
-    if (action == 'budgets') await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BudgetsScreen()));
+    if (action == 'home') {
+      Navigator.popUntil(context, (route) => route.isFirst || route is PopupRoute);
+      shellTab.value = 0;
+    }
+    if (action == 'budgets' && !_budgetsOpen) {
+      _budgetsOpen = true;
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BudgetsScreen()));
+      _budgetsOpen = false;
+    }
   }
 
   @override

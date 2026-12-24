@@ -16,7 +16,7 @@ Map<String, String> widgetData(Store store, DateTime now) {
   final accounts = store.accounts.where((a) => store.balanceAccounts.isEmpty || store.balanceAccounts.contains(a.id));
   final budgets = store.budgets.take(3).toList();
   return {
-    'balance': money(totalBalance(accounts, txns)),
+    'balance': money(totalBalance(accounts, txns, upTo: today)),
     'spark': balanceSeries(accounts, txns, DateTime(today.year, today.month, today.day - 29), today).map((p) => p.$2).join(','),
     'month': '${monthNames[today.month - 1]} ${today.year}',
     'spent': money(sumOf(month, TxnKind.expense)),
@@ -28,25 +28,26 @@ Map<String, String> widgetData(Store store, DateTime now) {
       return {
         'name$i': b.name,
         'left$i': left < 0 ? '${money(-left)} over' : '${money(left)} left',
-        'percent$i': '$percent',
+        'percent$i': '${percent.clamp(0, 999)}',
+        'over$i': left < 0 ? '1' : '0',
         'color$i': '#${budgetColor(percent).toARGB32().toRadixString(16).substring(2)}',
       };
     }(),
   };
 }
 
+Future<void> pushHomeWidgets(Store store) async {
+  try {
+    await widgetChannel.invokeMethod<void>('update', widgetData(store, DateTime.now()));
+  } on PlatformException catch (_) {
+  } on MissingPluginException catch (_) {}
+}
+
 void syncHomeWidgets(Store store) {
   Timer? wait;
-  Future<void> push() async {
-    try {
-      await widgetChannel.invokeMethod<void>('update', widgetData(store, DateTime.now()));
-    } on PlatformException catch (_) {
-    } on MissingPluginException catch (_) {}
-  }
-
   store.addListener(() {
     wait?.cancel();
-    wait = Timer(const Duration(milliseconds: 300), push);
+    wait = Timer(const Duration(milliseconds: 300), () => pushHomeWidgets(store));
   });
-  push();
+  pushHomeWidgets(store);
 }

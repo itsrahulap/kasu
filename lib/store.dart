@@ -26,6 +26,8 @@ class Store extends ChangeNotifier {
   Set<String> balanceAccounts = {};
   List<String> accountOrder = [];
   List<Txn>? _sorted;
+  Batch? _batch;
+  var _grouped = false;
 
   @override
   void notifyListeners() {
@@ -89,12 +91,57 @@ class Store extends ChangeNotifier {
 
   Future<void> _put(String kind, String id, Map<String, Object?> json) async {
     notifyListeners();
-    await _db?.insert('records', {'kind': kind, 'id': id, 'json': jsonEncode(json)}, conflictAlgorithm: ConflictAlgorithm.replace);
+    final row = {'kind': kind, 'id': id, 'json': jsonEncode(json)};
+    if (_grouped) return _batch?.insert('records', row, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _db?.insert('records', row, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> _remove(String kind, String id) async {
     notifyListeners();
+    if (_grouped) return _batch?.delete('records', where: 'kind = ? AND id = ?', whereArgs: [kind, id]);
     await _db?.delete('records', where: 'kind = ? AND id = ?', whereArgs: [kind, id]);
+  }
+
+  void Function() _snapshot() {
+    final accounts = {..._accounts}, txns = {..._txns}, bills = {..._bills}, budgets = {..._budgets};
+    final expense = [...expenseCategories], income = [...incomeCategories];
+    final order = homeOrder, hidden = homeHidden, shown = balanceAccounts, arranged = accountOrder, theme = themeMode;
+    void restore<T>(Map<String, T> map, Map<String, T> from) => map
+      ..clear()
+      ..addAll(from);
+    return () {
+      restore(_accounts, accounts);
+      restore(_txns, txns);
+      restore(_bills, bills);
+      restore(_budgets, budgets);
+      expenseCategories = expense;
+      incomeCategories = income;
+      homeOrder = order;
+      homeHidden = hidden;
+      balanceAccounts = shown;
+      accountOrder = arranged;
+      themeMode = theme;
+      notifyListeners();
+    };
+  }
+
+  Future<void> _atomically(Future<void> Function() work) async {
+    if (_grouped) return work();
+    final undo = _snapshot();
+    try {
+      _batch = _db?.batch();
+      _grouped = true;
+      await work();
+      final batch = _batch;
+      _batch = null;
+      _grouped = false;
+      await batch?.commit(noResult: true);
+    } catch (_) {
+      _batch = null;
+      _grouped = false;
+      undo();
+      rethrow;
+    }
   }
 
   Future<void> moveAccount(int from, int to) {
@@ -113,10 +160,16 @@ class Store extends ChangeNotifier {
     return _put('account', a.id, a.toJson());
   }
 
+  bool _accountUsed(String id) =>
+      _txns.values.any((t) => t.accountId == id || t.toAccountId == id) || _bills.values.any((b) => b.accountId == id) || _budgets.values.any((b) => b.accounts.contains(id));
+
   Future<bool> deleteAccount(String id) async {
-    if (_txns.values.any((t) => t.accountId == id || t.toAccountId == id) || _bills.values.any((b) => b.accountId == id) || _budgets.values.any((b) => b.accounts.contains(id))) return false;
-    _accounts.remove(id);
-    await _remove('account', id);
+    if (_accountUsed(id)) return false;
+    await _atomically(() async {
+      _accounts.remove(id);
+      await _remove('account', id);
+      if (balanceAccounts.contains(id)) await saveHome(accounts: {...balanceAccounts}..remove(id));
+    });
     return true;
   }
 
@@ -131,32 +184,23 @@ class Store extends ChangeNotifier {
   }
 
   Future<int> importAll(List<Account> accounts, List<Txn> txns) async {
-    final fresh = [for (final t in txns) if (!_txns.containsKey(t.id)) _matched(t, expenseCategories, incomeCategories)];
+    final known = {for (final id in _txns.keys) id.toLowerCase()};
+    final fresh = [for (final t in txns) if (!known.contains(t.id.toLowerCase())) _matched(t, expenseCategories, incomeCategories)];
     final needed = {for (final t in fresh) ...[t.accountId, t.toAccountId]};
-    final batch = _db?.batch();
-    void put(String kind, String id, Map<String, Object?> json) =>
-        batch?.insert('records', {'kind': kind, 'id': id, 'json': jsonEncode(json)}, conflictAlgorithm: ConflictAlgorithm.replace);
-    for (final a in accounts) {
-      if (_accounts.containsKey(a.id) || !needed.contains(a.id)) continue;
-      put('account', a.id, a.toJson());
-    }
-    for (final t in fresh) {
-      put('txn', t.id, t.toJson());
-    }
-    await batch?.commit(noResult: true);
-    for (final a in accounts) {
-      if (needed.contains(a.id)) _accounts.putIfAbsent(a.id, () => a);
-    }
-    for (final t in fresh) {
-      _txns[t.id] = t;
-    }
-    notifyListeners();
+    await _atomically(() async {
+      for (final a in accounts) {
+        if (!_accounts.containsKey(a.id) && needed.contains(a.id)) await saveAccount(a);
+      }
+      for (final t in fresh) {
+        await saveTxn(t);
+      }
+    });
     return fresh.length;
   }
 
-  void _addCategoriesOf(Iterable<Txn> txns) {
+  void _addCategoriesOf(Iterable<Txn> txns, List<Category> expense, List<Category> income) {
     for (final t in txns.where((t) => t.kind != TxnKind.transfer)) {
-      final list = categoriesOf(t.kind);
+      final list = t.kind == TxnKind.income ? income : expense;
       final i = list.indexWhere((c) => c.name == t.category);
       if (i < 0) {
         list.add(Category(t.category, 5, 5, [if (t.sub.isNotEmpty) t.sub]));
@@ -175,7 +219,7 @@ class Store extends ChangeNotifier {
       _txns.values.any((t) => t.kind == kind && t.category == name && (sub == null || t.sub == sub)) ||
       (kind == TxnKind.expense && _budgets.values.any((b) => b.categories.any((c) => sub == null ? c == name || c.startsWith('$name/') : c == '$name/$sub')));
 
-  Future<void> saveCategory(TxnKind kind, int? index, Category c) async {
+  Future<void> saveCategory(TxnKind kind, int? index, Category c) => _atomically(() async {
     final list = categoriesOf(kind);
     if (index == null) {
       list.add(c);
@@ -185,9 +229,9 @@ class Store extends ChangeNotifier {
     list[index] = c;
     if (old != c.name) await _recategorize(kind, (category, sub) => category == old ? (c.name, sub) : (category, sub));
     await _saveCategories();
-  }
+  });
 
-  Future<void> renameSub(TxnKind kind, int index, String from, String to) async {
+  Future<void> renameSub(TxnKind kind, int index, String from, String to) => _atomically(() async {
     final list = categoriesOf(kind);
     final name = list[index].name;
     list[index] = list[index].copyWith(
@@ -195,7 +239,7 @@ class Store extends ChangeNotifier {
         styles: {for (final e in list[index].styles.entries) e.key == from ? to : e.key: e.value});
     await _recategorize(kind, (category, sub) => category == name && sub == from ? (category, to) : (category, sub));
     await _saveCategories();
-  }
+  });
 
   Future<void> _recategorize(TxnKind kind, (String, String) Function(String category, String sub) change) async {
     for (final t in _txns.values.where((t) => t.kind == kind).toList()) {
@@ -214,19 +258,19 @@ class Store extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteCategory(TxnKind kind, int index) async {
+  Future<void> deleteCategory(TxnKind kind, int index) => _atomically(() async {
     final name = categoriesOf(kind).removeAt(index).name;
     await _moveAway(kind, (category, sub) => category == name, ('Other', ''));
     await _saveCategories();
-  }
+  });
 
-  Future<void> deleteSub(TxnKind kind, int index, String name) async {
+  Future<void> deleteSub(TxnKind kind, int index, String name) => _atomically(() async {
     final list = categoriesOf(kind);
     final parent = list[index].name;
     list[index] = list[index].copyWith(subs: [...list[index].subs]..remove(name), styles: {...list[index].styles}..remove(name));
     await _moveAway(kind, (category, sub) => category == parent && sub == name, (parent, ''));
     await _saveCategories();
-  }
+  });
 
   Future<void> _moveAway(TxnKind kind, bool Function(String category, String sub) gone, (String, String) to) async {
     if (kind == TxnKind.expense && !_txns.values.any((t) => t.kind == kind && gone(t.category, t.sub))) {
@@ -277,9 +321,9 @@ class Store extends ChangeNotifier {
     return _remove('budget', id);
   }
 
-  Future<void> payBill(Bill b, {DateTime? on}) async {
+  Future<void> payBill(Bill b, {DateTime? on, int? amount}) async {
     final date = on ?? DateTime.now();
-    await saveTxn(Txn(kind: TxnKind.expense, amount: b.amount, date: date, accountId: b.accountId, category: 'Bills', note: b.name));
+    await saveTxn(Txn(kind: TxnKind.expense, amount: amount ?? b.amount, date: date, accountId: b.accountId, category: 'Bills', note: b.name));
     if (b.everyMonths == 0) {
       await saveBill(Bill(id: b.id, name: b.name, amount: b.amount, due: b.due, everyMonths: 0, anchorDay: b.anchorDay, accountId: b.accountId, autopay: b.autopay, subscription: b.subscription, paidOn: date));
     } else {
@@ -303,41 +347,55 @@ class Store extends ChangeNotifier {
         ...mine.where((m) => !from.any((c) => c.name == m.name)),
       ];
 
+  bool _untouched(Budget b) => defaultBudgets().any((d) => d.id == b.id && jsonEncode(d.toJson()) == jsonEncode(b.toJson()));
+
   Future<int> importKosh(KoshData data) async {
-    final ids = <String, String>{};
-    for (final a in data.accounts) {
-      final old = _accounts.values.where((x) => x.name.toLowerCase() == a.name.toLowerCase()).firstOrNull;
-      ids[a.id] = old?.id ?? a.id;
-      await saveAccount(old == null
-          ? a
-          : Account(id: old.id, name: a.name, type: a.type, opening: a.opening, limit: old.limit, statementDay: old.statementDay, dueDay: old.dueDay, last4: a.last4, shortName: old.shortName, icon: a.icon, color: a.color));
-    }
-    String key(Txn t, String from) => '${t.kind.name}|${t.amount}|${t.date.millisecondsSinceEpoch ~/ 1000}|$from';
-    final have = <String, int>{};
-    for (final t in _txns.values) {
-      final k = key(t, t.accountId);
-      have[k] = (have[k] ?? 0) + 1;
-    }
-    final fresh = <Txn>[];
-    for (final t in data.txns) {
-      if (_txns.containsKey(t.id)) continue;
-      final from = ids[t.accountId]!, k = key(t, from);
-      if ((have[k] ?? 0) > 0) {
-        have[k] = have[k]! - 1;
-        continue;
+    var added = 0;
+    await _atomically(() async {
+      final ids = <String, String>{};
+      final taken = <String>{};
+      for (final a in data.accounts) {
+        final same = _accounts[a.id];
+        final old = same ?? _accounts.values.where((x) => !taken.contains(x.id) && x.name.toLowerCase() == a.name.toLowerCase()).firstOrNull;
+        final id = ids[a.id] = old?.id ?? a.id;
+        taken.add(id);
+        if (old == null) {
+          await saveAccount(a);
+        } else if (same == null && !_accountUsed(id)) {
+          await saveAccount(Account(id: id, name: a.name, type: a.type, opening: a.opening, limit: old.limit, statementDay: old.statementDay, dueDay: old.dueDay, last4: a.last4, shortName: old.shortName, icon: a.icon, color: a.color));
+        }
       }
-      fresh.add(Txn(id: t.id, kind: t.kind, amount: t.amount, date: t.date, accountId: from, toAccountId: ids[t.toAccountId], category: t.category, sub: t.sub, note: t.note, salary: t.salary));
-    }
-    expenseCategories = _merged(data.expense, expenseCategories);
-    incomeCategories = _merged(data.income, incomeCategories);
-    final added = await importAll(const [], fresh);
-    await _saveCategories();
-    for (final b in data.budgets) {
-      for (final same in _budgets.values.where((x) => x.name == b.name && x.id != b.id).toList()) {
-        await deleteBudget(same.id);
+      String key(Txn t, String from) => '${t.kind.name}|${t.amount}|${t.date.millisecondsSinceEpoch ~/ 1000}|$from';
+      final incoming = {for (final t in data.txns) t.id};
+      final have = <String, int>{};
+      for (final t in _txns.values.where((t) => !incoming.contains(t.id))) {
+        final k = key(t, t.accountId);
+        have[k] = (have[k] ?? 0) + 1;
       }
-      await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, end: b.end, accounts: {for (final a in b.accounts) ?ids[a]}, categories: b.categories));
-    }
+      final fresh = <Txn>[];
+      for (final t in data.txns) {
+        if (_txns.containsKey(t.id)) continue;
+        final from = ids[t.accountId]!, k = key(t, from);
+        if ((have[k] ?? 0) > 0) {
+          have[k] = have[k]! - 1;
+          continue;
+        }
+        fresh.add(Txn(id: t.id, kind: t.kind, amount: t.amount, date: t.date, accountId: from, toAccountId: ids[t.toAccountId], category: t.category, sub: t.sub, note: t.note, salary: t.salary));
+      }
+      expenseCategories = _merged(data.expense, expenseCategories);
+      incomeCategories = _merged(data.income, incomeCategories);
+      added = await importAll(const [], fresh);
+      await _saveCategories();
+      for (final b in data.budgets) {
+        final same = _budgets.values.where((x) => x.name == b.name).toList();
+        if (same.any((x) => !_untouched(x))) continue;
+        for (final x in same.where((x) => x.id != b.id)) {
+          await deleteBudget(x.id);
+        }
+        final held = _budgets[b.id];
+        await saveBudget(Budget(id: held == null || _untouched(held) ? b.id : newId(), name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, end: b.end, accounts: {for (final a in b.accounts) ?ids[a]}, categories: b.categories));
+      }
+    });
     return added;
   }
 
@@ -386,32 +444,37 @@ class Store extends ChangeNotifier {
     }
     final added = txns.where((t) => !_txns.containsKey(t.id)).length;
     final ids = {for (final a in accounts) a.id}, names = {for (final a in accounts) a.name};
-    for (final a in _accounts.values.where((a) => !ids.contains(a.id) && names.contains(a.name)).toList()) {
-      await deleteAccount(a.id);
-    }
-    final batch = _db?.batch();
-    void put(String kind, String id, Map<String, Object?> json) =>
-        batch?.insert('records', {'kind': kind, 'id': id, 'json': jsonEncode(json)}, conflictAlgorithm: ConflictAlgorithm.replace);
-    for (final a in accounts) {
-      put('account', (_accounts[a.id] = a).id, a.toJson());
-    }
-    for (final t in [for (final t in txns) _matched(t, expense, income)]) {
-      put('txn', (_txns[t.id] = t).id, t.toJson());
-    }
-    for (final b in bills) {
-      put('bill', (_bills[b.id] = b).id, b.toJson());
-    }
-    for (final b in budgets) {
-      put('budget', (_budgets[b.id] = b).id, b.toJson());
-    }
-    await batch?.commit(noResult: true);
-    expenseCategories = expense;
-    incomeCategories = income;
-    _addCategoriesOf(_txns.values);
-    await _saveCategories();
-    await saveHome(order: order, hidden: hidden.toSet(), accounts: shown.toSet());
-    await setTheme(theme);
-    if (arranged.isNotEmpty) await _saveAccountOrder(arranged);
+    final kept = {for (final b in budgets) b.id};
+    List<Category> own(List<Category> mine, List<Category> stock) =>
+        [for (final c in mine) if (!stock.any((d) => jsonEncode(d.toJson()) == jsonEncode(c.toJson()))) c];
+    await _atomically(() async {
+      for (final b in _budgets.values.where((b) => !kept.contains(b.id) && _untouched(b)).toList()) {
+        await deleteBudget(b.id);
+      }
+      for (final a in _accounts.values.where((a) => !ids.contains(a.id) && names.contains(a.name) && !_accountUsed(a.id)).toList()) {
+        _accounts.remove(a.id);
+        await _remove('account', a.id);
+      }
+      for (final a in accounts) {
+        await saveAccount(a);
+      }
+      for (final t in txns) {
+        await saveTxn(_matched(t, expense, income));
+      }
+      for (final b in bills) {
+        await saveBill(b);
+      }
+      for (final b in budgets) {
+        await saveBudget(b);
+      }
+      expenseCategories = _merged(expense, own(expenseCategories, defaultExpenseCategories));
+      incomeCategories = _merged(income, own(incomeCategories, defaultIncomeCategories));
+      _addCategoriesOf(_txns.values, expenseCategories, incomeCategories);
+      await _saveCategories();
+      await saveHome(order: order, hidden: hidden.toSet(), accounts: shown.toSet().intersection(_accounts.keys.toSet()));
+      await setTheme(theme);
+      if (arranged.isNotEmpty) await _saveAccountOrder(arranged);
+    });
     return added;
   }
 

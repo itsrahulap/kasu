@@ -426,6 +426,10 @@ class _TrendPainter extends CustomPainter {
     }
     for (final (values, color) in chart.series) {
       if (values.isEmpty) continue;
+      if (values.length == 1 && longest > 1) {
+        canvas.drawCircle(Offset(x(0), y(values.first)), 3, Paint()..color = color);
+        continue;
+      }
       final points = longest == 1 ? [Offset(left, y(values.first)), Offset(left + w, y(values.first))] : [for (var i = 0; i < values.length; i++) Offset(x(i), y(values[i]))];
       final line = _curve(points);
       final area = Path.from(line)

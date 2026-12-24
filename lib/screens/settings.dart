@@ -22,7 +22,23 @@ Future<void> importFile(BuildContext context, Store store) async {
     if (file == null) return;
     final source = await file.readAsString();
     final int added;
-    if (source.contains('"hisab-backup"')) {
+    final restore = source.contains('"hisab-backup"');
+    if (restore) {
+      if (store.accounts.isNotEmpty || store.txns.isNotEmpty) {
+        if (!context.mounted) return;
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('Restore this backup?'),
+            content: const Text('Matching entries, accounts, bills and budgets go back to how they were in the file. This cannot be undone.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Restore')),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
       added = await store.importBackup(source);
     } else if (source.trimLeft().startsWith('{')) {
       added = await store.importKosh(readKosh(source));
@@ -30,7 +46,7 @@ Future<void> importFile(BuildContext context, Store store) async {
       final data = readTrackWallet(source, store.accounts);
       added = await store.importAll(data.accounts, data.txns);
     }
-    message = added == 0 ? 'Nothing new to import' : 'Imported $added transactions. Check each account\'s balance.';
+    message = restore ? 'Backup restored' : added == 0 ? 'Nothing new to import' : 'Imported $added transactions. Check each account\'s balance.';
   } on FormatException catch (e) {
     message = e.message;
   } catch (_) {

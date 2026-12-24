@@ -106,9 +106,10 @@ class _CashScreenState extends State<CashScreen> {
     final now = DateTime.now();
     final mine = store.txns.where((t) => t.accountId == cash.id || t.toAccountId == cash.id).toList();
     final month = inMonth(mine, now).toList();
+    final posted = month.where((t) => !dateOnly(t.date).isAfter(dateOnly(now)));
     final start = balanceOf(cash, mine, upTo: DateTime(now.year, now.month, 0));
-    final moneyIn = month.where((t) => t.kind == TxnKind.transfer ? t.toAccountId == cash.id : t.kind == TxnKind.income).fold(0, (s, t) => s + t.amount);
-    final moneyOut = month.where((t) => t.kind == TxnKind.transfer ? t.accountId == cash.id : t.kind == TxnKind.expense).fold(0, (s, t) => s + t.amount);
+    final moneyIn = posted.where((t) => t.kind == TxnKind.transfer ? t.toAccountId == cash.id : t.kind == TxnKind.income).fold(0, (s, t) => s + t.amount);
+    final moneyOut = posted.where((t) => t.kind == TxnKind.transfer ? t.accountId == cash.id : t.kind == TxnKind.expense).fold(0, (s, t) => s + t.amount);
     final muted = TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant);
     return Scaffold(
       appBar: AppBar(title: const Text('Cash')),

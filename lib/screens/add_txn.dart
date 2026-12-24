@@ -116,7 +116,8 @@ class _AddSheetState extends State<_AddSheet> {
       return;
     }
     _saving = true;
-    final category = transfer ? 'Other' : _category ?? 'Other';
+    final known = !transfer && (_kind == TxnKind.income ? incomeCategories : expenseCategories).any((c) => c.name == _category);
+    final category = known ? _category! : 'Other';
     await StoreScope.of(context).saveTxn(Txn(
       id: widget.edit?.id,
       kind: _kind,
@@ -125,7 +126,7 @@ class _AddSheetState extends State<_AddSheet> {
       accountId: from!,
       toAccountId: transfer ? _to : null,
       category: category,
-      sub: transfer ? '' : _sub,
+      sub: known ? _sub : '',
       note: _note.text.trim(),
       salary: _kind == TxnKind.income && category == 'Salary',
     ));
@@ -166,7 +167,7 @@ class _AddSheetState extends State<_AddSheet> {
         children: [
           for (final a in accounts)
             _chip(a.label, IconTile(iconOfAccount(a), colorOfAccount(a), size: 24), colorOfAccount(a), a.id == selected, () => setState(() => onPick(a.id)),
-                note: money(balanceOf(a, txns))),
+                note: money(balanceNow(a, txns))),
         ],
       );
 
@@ -226,10 +227,6 @@ class _AddSheetState extends State<_AddSheet> {
     _from ??= accounts.where((a) => a.type != AccountType.card).firstOrNull?.id ?? accounts.firstOrNull?.id;
     final categories = _kind == TxnKind.income ? incomeCategories : expenseCategories;
     final category = categories.where((c) => c.name == _category).firstOrNull;
-    if (category == null) {
-      _category = null;
-      _sub = '';
-    }
     final value = evalExpr(_expr);
     final isSum = RegExp(r'[+\-×÷]').hasMatch(_expr);
     final color = switch (_kind) { TxnKind.income => incomeColor(context), TxnKind.expense => expenseColor(context), TxnKind.transfer => Theme.of(context).colorScheme.onSurface };

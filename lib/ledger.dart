@@ -17,6 +17,8 @@ int balanceOf(Account a, Iterable<Txn> txns, {DateTime? upTo}) {
   return total;
 }
 
+int balanceNow(Account a, Iterable<Txn> txns) => balanceOf(a, txns, upTo: dateOnly(DateTime.now()));
+
 int totalBalance(Iterable<Account> accounts, Iterable<Txn> txns, {DateTime? upTo}) =>
     accounts.fold(0, (s, a) => s + balanceOf(a, txns, upTo: upTo));
 
@@ -48,9 +50,9 @@ CardStatus cardStatus(Account card, Iterable<Txn> txns, DateTime today) {
   if (statement.isAfter(dateOnly(today))) statement = dayInMonth(today.year, today.month - 1, card.statementDay);
   var due = dayInMonth(statement.year, statement.month, card.dueDay);
   if (!due.isAfter(statement)) due = dayInMonth(statement.year, statement.month + 1, card.dueDay);
-  final outstanding = -balanceOf(card, txns);
+  final outstanding = -balanceOf(card, txns, upTo: dateOnly(today));
   final paidSince = txns
-      .where((t) => dateOnly(t.date).isAfter(statement))
+      .where((t) => dateOnly(t.date).isAfter(statement) && !dateOnly(t.date).isAfter(dateOnly(today)))
       .where((t) => (t.kind == TxnKind.transfer && t.toAccountId == card.id) || (t.kind == TxnKind.income && t.accountId == card.id))
       .fold(0, (s, t) => s + t.amount);
   final owedAtStatement = -balanceOf(card, txns, upTo: statement) - paidSince;
@@ -114,7 +116,7 @@ List<({DateTime from, DateTime to})> budgetPeriods(Budget b, DateTime today) {
     if (monthly && d.day != DateTime(d.year, d.month + 1, 0).day && d != end && d != now) continue;
     days.add(d);
     if (d.isAfter(now)) {
-      values.add(spent + spent * (length(now, d) - 1) ~/ length(window.from, now));
+      values.add(total + spent * (length(now, d) - 1) ~/ length(window.from, now));
     } else {
       values.add(total);
       actual++;

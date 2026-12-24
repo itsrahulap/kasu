@@ -82,6 +82,7 @@ class _BudgetFormState extends State<_BudgetForm> {
   late final _categories = {...?widget.budget?.categories};
   late var _custom = _categories.isNotEmpty;
   late var _end = widget.budget?.end;
+  var _saving = false;
 
   @override
   void dispose() {
@@ -102,6 +103,8 @@ class _BudgetFormState extends State<_BudgetForm> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
       return;
     }
+    if (_saving) return;
+    _saving = true;
     await StoreScope.of(context).saveBudget(Budget(
       id: widget.budget?.id,
       end: _period == Period.once && _end != null && !_end!.isBefore(_start) ? _end : null,

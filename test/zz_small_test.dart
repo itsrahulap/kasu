@@ -9,10 +9,14 @@ import 'package:kasu/kosh.dart';
 
 void main() {
   testWidgets('small screen', (tester) async {
+    debugPrint('at 344');
+    await tester.runAsync(() async {
     for (final (family, file) in [('Roboto', 'Roboto-Regular.ttf'), ('MaterialIcons', 'MaterialIcons-Regular.otf')]) {
       final bytes = File('/opt/homebrew/share/flutter/bin/cache/artifacts/material_fonts/$file').readAsBytesSync();
       await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
     }
+    });
+    debugPrint('at 749');
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(double.parse(const String.fromEnvironment('W', defaultValue: '320')), 568);
     final problems = <String>{};
@@ -27,8 +31,10 @@ void main() {
     for (var i = 0; i < 40; i++) {
       await store.saveTxn(Txn(kind: i % 7 == 0 ? TxnKind.income : TxnKind.expense, amount: 9876543, date: now.subtract(Duration(days: i)), accountId: 'a', category: 'Food & Drinks', sub: 'Restaurant', note: 'A fairly long note about this'));
     }
+    debugPrint('at 1814');
     final handler = FlutterError.onError;
     await tester.pumpWidget(KasuApp(store: store));
+    debugPrint('at 1935');
     Future<void> settle() async {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
@@ -46,6 +52,7 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await settle();
     }
+    debugPrint('at 2508');
     await settle();
     await tester.drag(find.byType(ListView).first, const Offset(0, -600));
     await settle();

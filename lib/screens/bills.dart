@@ -51,9 +51,7 @@ Future<void> _markPaid(BuildContext context, Store store, Bill bill) async {
     ),
   );
   if (amount == null) return;
-  await store.payBill(Bill(
-      id: bill.id, name: bill.name, amount: amount, due: bill.due, everyMonths: bill.everyMonths, anchorDay: bill.anchorDay,
-      accountId: bill.accountId, autopay: bill.autopay, subscription: bill.subscription));
+  await store.payBill(bill, amount: amount);
 }
 
 typedef _Due = ({String name, int amount, DateTime due, IconData icon, String note, VoidCallback onTap});
@@ -164,7 +162,22 @@ class _BillsScreenState extends State<BillsScreen> {
     final paid = store.txns
         .where((t) => (t.kind == TxnKind.expense && t.category == 'Bills') || (t.kind == TxnKind.transfer && store.account(t.toAccountId)?.type == AccountType.card))
         .toList();
+    final done = store.bills.where((b) => b.paidOn != null).toList();
     return [
+      if (done.isNotEmpty) ...[
+        SectionCard(title: 'One-time bills', children: [
+          for (final b in done)
+            ItemRow(
+              icon: Icons.task_alt_rounded,
+              color: _billColor,
+              title: b.name,
+              subtitle: ['Paid ${shortDate(b.paidOn!)}', store.account(b.accountId)?.label].nonNulls.join(' · '),
+              amount: money(b.amount),
+              onTap: () => _edit(context, b),
+            ),
+        ]),
+        const SizedBox(height: 8),
+      ],
       SectionCard(children: [
         if (paid.isEmpty) Text('Nothing paid yet', style: _muted),
         for (final t in paid)
@@ -225,15 +238,23 @@ class _BillEditScreenState extends State<BillEditScreen> {
   late var _account = widget.bill?.accountId;
   late var _autopay = widget.bill?.autopay ?? false;
   late var _subscription = widget.bill?.subscription ?? widget.subscription;
+  var _saving = false;
 
   Future<void> _save(Store store) async {
-    if (!_form.currentState!.validate()) return;
+    if (_saving || !_form.currentState!.validate()) return;
+    _saving = true;
     final old = widget.bill;
     final sameDue = old != null && old.due == _due;
     await store.saveBill(Bill(
         id: old?.id, name: _name.trim(), amount: parseMoney(_amount)!, due: _due, everyMonths: _every,
         anchorDay: sameDue ? old.anchorDay : _due.day, accountId: _account!, autopay: _autopay, subscription: _subscription,
         paidOn: sameDue ? old.paidOn : null));
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _unpay(Store store) async {
+    final b = widget.bill!;
+    await store.saveBill(Bill(id: b.id, name: b.name, amount: b.amount, due: b.due, everyMonths: b.everyMonths, anchorDay: b.anchorDay, accountId: b.accountId, autopay: b.autopay, subscription: b.subscription));
     if (mounted) Navigator.pop(context);
   }
 
@@ -305,6 +326,8 @@ class _BillEditScreenState extends State<BillEditScreen> {
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('This is a subscription'), value: _subscription, onChanged: (v) => setState(() => _subscription = v)),
           const SizedBox(height: 16),
           FilledButton(onPressed: () => _save(store), child: const Text('Save bill')),
+          if (widget.bill?.paidOn != null)
+            TextButton(onPressed: () => _unpay(store), child: const Text('Mark unpaid (keeps the recorded payment)')),
         ]),
       ),
     );

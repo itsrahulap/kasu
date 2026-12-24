@@ -107,7 +107,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             ),
           ]),
         );
-    String average(int total, int times) => money((total / days * times).round());
+    final posted = txns.where((t) => !dateOnly(t.date).isAfter(today)).toList();
+    String average(TxnKind kind, int times) => money((sumOf(posted, kind) / days * times).round());
     String change(int now, int before) => before == 0 ? '-' : '${now > before ? '+' : ''}${(now - before) * 100 ~/ before.abs()}%';
 
     return Column(children: [
@@ -132,12 +133,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             height: 44,
             child: Row(children: [
               chip('Income', _showIncome && !_showTotal, () {
+                _showIncome = _showTotal || !_showIncome;
                 _showTotal = false;
-                _showIncome = !_showIncome;
               }),
               chip('Expenses', _showExpense && !_showTotal, () {
+                _showExpense = _showTotal || !_showExpense;
                 _showTotal = false;
-                _showExpense = !_showExpense;
               }),
               chip('Total', _showTotal, () {
                 _showTotal = !_showTotal;
@@ -158,7 +159,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           CashFlowCard(subtitle: span.label, income: income, expense: expense),
           const SizedBox(height: 8),
           SectionCard(title: 'Average', subtitle: span.label, children: [
-            for (final (name, times) in const [('Day', 1), ('Week', 7), ('Month', 30)]) columns(name, average(income, times), average(expense, times)),
+            for (final (name, times) in const [('Day', 1), ('Week', 7), ('Month', 30)]) columns(name, average(TxnKind.income, times), average(TxnKind.expense, times)),
           ]),
           if (previous != null) ...[
             const SizedBox(height: 8),

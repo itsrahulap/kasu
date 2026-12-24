@@ -34,7 +34,7 @@ Future<void> showCategorySheet(BuildContext context, Category category, TxnKind 
       final color = kind == TxnKind.income ? incomeColor(sheet) : expenseColor(sheet);
       void jump(ValueNotifier<TxFilter> filter, int tab) {
         Navigator.pop(sheet);
-        filter.value = TxFilter(categories: {category.name});
+        filter.value = TxFilter(kinds: {kind}, categories: {category.name});
         shellTab.value = tab;
       }
 
@@ -93,10 +93,12 @@ class CategoriesScreen extends StatefulWidget {
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(valueListenable: categoriesFilter, builder: (context, filter, _) => _body(context, filter));
+
+  Widget _body(BuildContext context, TxFilter filter) {
     final all = StoreScope.of(context).txns;
     final span = _period.span(all);
-    final txns = all.where((t) => span.contains(t.date) && categoriesFilter.value.matches(t)).toList();
+    final txns = all.where((t) => span.contains(t.date) && filter.matches(t)).toList();
     final income = sumOf(txns, TxnKind.income), expense = sumOf(txns, TxnKind.expense);
     final kind = _income ? TxnKind.income : TxnKind.expense;
     final totals = byCategory(txns, kind);
@@ -118,11 +120,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
     return Column(children: [
       title,
-      PeriodHeader(state: _period, span: span, onChanged: () => setState(() {}), onFilter: () async {
-        await showFilters(context, categoriesFilter);
-        if (mounted) setState(() {});
-      }),
-      ListenableBuilder(listenable: categoriesFilter, builder: (_, _) => FilterChipRow(categoriesFilter)),
+      PeriodHeader(state: _period, span: span, onChanged: () => setState(() {}), onFilter: () => showFilters(context, categoriesFilter)),
+      FilterChipRow(categoriesFilter),
       Expanded(
         child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
           _LabeledDonut(

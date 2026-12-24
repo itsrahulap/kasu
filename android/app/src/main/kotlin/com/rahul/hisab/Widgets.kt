@@ -111,7 +111,7 @@ class BudgetsWidget : KasuWidget(R.layout.widget_budgets) {
             val percent = data.getString("percent$i", "0")!!.toInt()
             views.setTextViewText(name, data.getString("name$i", ""))
             views.setTextViewText(left, data.getString("left$i", ""))
-            views.setTextColor(left, Color.parseColor(if (percent > 100) "#FF7A5C" else "#A9ABB4"))
+            views.setTextColor(left, Color.parseColor(if (data.getString("over$i", "0") == "1") "#FF7A5C" else "#A9ABB4"))
             views.setImageViewBitmap(ring, ring(percent, Color.parseColor(data.getString("color$i", "#43A047"))))
         }
         open(context, views, R.id.root, "budgets", 5)

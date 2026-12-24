@@ -97,7 +97,7 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
         ],
         Row(children: [
           stat(money(left), 'Left to spend', tone(left)),
-          stat(elapsed < 1 ? '-' : money((spent / elapsed).round()), 'Daily average', left < 0 ? expenseColor(context) : incomeColor(context)),
+          stat(elapsed < 1 ? '-' : money((spentIn((from: window.from, to: window.to.isBefore(today) ? window.to : today)) / elapsed).round()), 'Daily average', left < 0 ? expenseColor(context) : incomeColor(context)),
           stat(remaining < 1 ? '-' : money(left > 0 ? (left / remaining).round() : 0), 'Daily optimal'),
         ]),
         const SizedBox(height: 16),

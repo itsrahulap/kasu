@@ -92,7 +92,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Future<void> _openDay(DateTime day) => showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _DaySheet(day));
+  Future<void> _openDay(DateTime day) {
+    final store = StoreScope.of(context);
+    final filter = txFilter.value;
+    final q = _search.text.trim().toLowerCase();
+    return showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, builder: (_) => _DaySheet(day, (t) => filter.matches(t) && _matches(store, t, q)));
+  }
 
   Widget _calendar(Span span, List<Txn> matching, List<Txn> txns) {
     final scheme = Theme.of(context).colorScheme;
@@ -187,8 +192,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 }
 
 class _DaySheet extends StatefulWidget {
-  const _DaySheet(this.day);
+  const _DaySheet(this.day, this.keep);
   final DateTime day;
+  final bool Function(Txn) keep;
   @override
   State<_DaySheet> createState() => _DaySheetState();
 }
@@ -202,7 +208,7 @@ class _DaySheetState extends State<_DaySheet> {
     final scheme = Theme.of(context).colorScheme;
     final today = dateOnly(DateTime.now());
     final week = {for (var i = -3; i <= 3; i++) addDays(_day, i): <Txn>[]};
-    for (final t in store.txns) {
+    for (final t in store.txns.where(widget.keep)) {
       week[dateOnly(t.date)]?.add(t);
     }
     final list = week[_day]!;

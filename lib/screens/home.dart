@@ -59,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Flexible(
               child: ListView(shrinkWrap: true, children: [
                 for (final a in store.accounts)
-                  row(IconTile(iconOfAccount(a), colorOfAccount(a), size: 40), a.numbered, money(balanceOf(a, txns)), chosen.contains(a.id),
+                  row(IconTile(iconOfAccount(a), colorOfAccount(a), size: 40), a.numbered, money(balanceNow(a, txns)), chosen.contains(a.id),
                       () => set(() => chosen.contains(a.id) ? chosen.remove(a.id) : chosen.add(a.id))),
               ]),
             ),
@@ -99,7 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(a.numbered, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-                        Text(money(balanceOf(a, txns)), maxLines: 1, style: const TextStyle(fontSize: 15)),
+                        Text(money(balanceNow(a, txns)), maxLines: 1, style: const TextStyle(fontSize: 15)),
                       ]),
                     ),
                   ]),
@@ -220,7 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return Column(children: [
         title,
         Expanded(
-          child: EmptyState(title: 'Welcome to Kasu', text: 'Track spending, cash, cards and bills.\nEverything stays on your phone.', actions: [
+          child: EmptyState(title: 'Welcome to Kasu', text: 'Track spending, cash, cards and bills.\nWorks offline. No account needed.', actions: [
             if (store.accounts.isEmpty)
               FilledButton.icon(style: tall, onPressed: () => newAccount(context), icon: const Icon(Icons.account_balance_wallet_rounded), label: const Text('Add your first account'))
             else ...[

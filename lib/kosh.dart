@@ -388,12 +388,12 @@ class _BalanceHistoryState extends State<BalanceHistory> {
     final last = span.last.isAfter(today) ? today : span.last;
     final monthly = period.range == Range.year || period.range == Range.all;
     final series = balanceSeries(accounts, txns, span.start, last, monthly: monthly);
-    final change = totalBalance(accounts, txns, upTo: span.last) - totalBalance(accounts, txns, upTo: addDays(span.start, -1));
+    final change = totalBalance(accounts, txns, upTo: last) - totalBalance(accounts, txns, upTo: addDays(span.start, -1));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(money(totalBalance(accounts, txns)), style: const TextStyle(fontSize: 22)),
+            Text(money(totalBalance(accounts, txns, upTo: today)), style: const TextStyle(fontSize: 22)),
             Text.rich(
                 TextSpan(children: [
                   TextSpan(text: money(change, sign: true), style: TextStyle(color: change < 0 ? expenseColor(context) : incomeColor(context))),

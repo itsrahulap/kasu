@@ -35,7 +35,7 @@ Future<void> showAccountSheet(BuildContext context, String id) => showModalBotto
         final store = StoreScope.of(sheet);
         final a = store.account(id);
         if (a == null) return const SizedBox.shrink();
-        final used = -balanceOf(a, store.txns).clamp(-1 << 52, 0);
+        final used = -balanceNow(a, store.txns).clamp(-1 << 52, 0);
         void jump(ValueNotifier<TxFilter> filter, int tab) {
           filter.value = TxFilter(accounts: {id});
           shellTab.value = tab;
@@ -113,7 +113,7 @@ class AccountsScreen extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             leading: IconTile(iconOfAccount(a), colorOfAccount(a), size: 44),
             title: Text(a.numbered),
-            subtitle: Text(money(balanceOf(a, txns)), style: TextStyle(color: balanceOf(a, txns) < 0 ? expenseColor(context) : null)),
+            subtitle: Text(money(balanceNow(a, txns)), style: TextStyle(color: balanceNow(a, txns) < 0 ? expenseColor(context) : null)),
             trailing: ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.drag_handle_rounded))),
             onTap: () => showAccountSheet(context, a.id),
           );
@@ -145,6 +145,7 @@ class _AccountFormState extends State<_AccountForm> {
   late final _last4 = TextEditingController(text: widget.account?.last4);
   var _moved = 0;
   var _loaded = false;
+  var _saving = false;
 
   static int _defaultIcon(AccountType type) => appIcons.indexOf(accountIcon(type));
   static int _defaultColor(AccountType type) => appColors.indexOf(accountColor(type));
@@ -155,7 +156,7 @@ class _AccountFormState extends State<_AccountForm> {
     final a = widget.account;
     if (_loaded || a == null) return;
     _loaded = true;
-    final current = balanceOf(a, StoreScope.of(context).txns);
+    final current = balanceNow(a, StoreScope.of(context).txns);
     _moved = current - a.opening;
     _balance.text = _plain(a.type == AccountType.card ? -current : current);
   }
@@ -179,7 +180,8 @@ class _AccountFormState extends State<_AccountForm> {
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    if (_saving || !_form.currentState!.validate()) return;
+    _saving = true;
     final card = _type == AccountType.card;
     final entered = _signed(_balance.text)!;
     await StoreScope.of(context).saveAccount(Account(
@@ -212,6 +214,10 @@ class _AccountFormState extends State<_AccountForm> {
     final deleted = await store.deleteAccount(widget.account!.id);
     if (!mounted) return;
     if (deleted) {
+      for (final filter in [txFilter, categoriesFilter, analyticsFilter]) {
+        final f = filter.value;
+        filter.value = TxFilter(kinds: f.kinds, accounts: {...f.accounts}..remove(widget.account!.id), categories: f.categories);
+      }
       Navigator.pop(context);
     } else {
       messenger.showSnackBar(const SnackBar(content: Text('This account has transactions, bills or budgets. Remove those first.')));

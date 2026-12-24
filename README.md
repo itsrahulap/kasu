@@ -1,6 +1,6 @@
 # Kasu
 
-An offline Android app, built with Flutter, to track expenses, cash, salary, credit cards and bills. Data stays on the phone. Amounts are in rupees.
+An offline Android app, built with Flutter, to track expenses, cash, salary, credit cards and bills. It works offline, with no account. If Android backup is on, your phone also copies the app's data to your Google account. Amounts are in rupees.
 
 ## What works
 
@@ -22,9 +22,9 @@ An offline Android app, built with Flutter, to track expenses, cash, salary, cre
 
 ## Not built yet
 
-Templates, repeat entries, calendar view, filters, reminders, app lock, backup and CSV export, other import formats, and reading payments from SMS or notifications.
+Templates, repeat entries, reminders, app lock, CSV export, other import formats, and reading payments from SMS or notifications.
 
-> There is no backup yet. Uninstalling the app deletes your data.
+> Use Settings → Export data before you update or uninstall. Uninstalling deletes the data on the phone.
 
 ## Screens at a glance
 
@@ -57,7 +57,9 @@ flutter run
 flutter build apk --release
 ```
 
-The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. It is signed with the debug key, so it is for personal installs only.
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. It is signed with the debug key, so it is for personal installs only. Keep a copy of `~/.android/debug.keystore`: an APK signed with a different key cannot update the installed app.
+
+Do not build with `--split-per-abi`. Split APKs get higher version codes, so a later universal build would count as a downgrade. Raise the number after `+` in `pubspec.yaml` for each release.
 
 ## More
 

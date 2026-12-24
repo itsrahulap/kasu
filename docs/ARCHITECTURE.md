@@ -116,3 +116,7 @@ flowchart TD
 ## Tests
 
 `test/ledger_test.dart` covers the money rules and `test/calc_test.dart` the keypad calculator.
+
+## Future-dated entries
+
+An entry dated after today counts in the totals of its period and in budget forecasts. It does not count in current balances or daily averages until its date.
