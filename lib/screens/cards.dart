@@ -12,13 +12,8 @@ final _cardColors = [appColors[10], appColors[13]];
 
 void _openAccounts(BuildContext context) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountsScreen()));
 
-Future<void> markCardPaid(BuildContext context, Store store, Account card, CardStatus status) async {
-  final messenger = ScaffoldMessenger.of(context);
-  if (!await trySave(context, () => store.saveAccount(card.paid(status.statementDate)))) return;
-  messenger.showSnackBar(SnackBar(
-      content: Text('${card.label} bill marked paid'),
-      action: SnackBarAction(label: 'Undo', onPressed: () => store.saveAccount(store.account(card.id)!.paid(card.paidStatement)))));
-}
+Future<void> markCardPaid(BuildContext context, Store store, Account card, CardStatus status) =>
+    trySave(context, () => store.saveAccount(card.paid(status.statementDate)));
 
 Widget _figure(BuildContext context, String label, String value, {Color? color, bool end = false}) => Column(
       crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
