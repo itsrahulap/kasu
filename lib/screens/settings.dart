@@ -12,6 +12,7 @@ import 'budgets.dart';
 import 'cards.dart';
 import 'cash.dart';
 import 'edit_categories.dart';
+import 'recurring.dart';
 import 'salary.dart';
 
 Future<void> importFile(BuildContext context, Store store) async {
@@ -144,6 +145,7 @@ class SettingsScreen extends StatelessWidget {
           row(Icons.work_rounded, 'Salary', () => open(const SalaryScreen())),
           row(Icons.credit_card_rounded, 'Cards', () => open(const CardsScreen())),
           row(Icons.receipt_long_rounded, 'Bills', () => open(const BillsScreen())),
+          row(Icons.event_repeat_rounded, 'Recurring payments', () => open(const RecurringScreen())),
         ]),
       ]),
     );

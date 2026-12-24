@@ -332,8 +332,15 @@ class ShareRow extends StatelessWidget {
                 ]),
                 const SizedBox(height: 4),
                 Row(children: [
-                  pill(fill, color),
-                  if (fill < 1000) ...[const SizedBox(width: 4), pill(1000 - fill, Theme.of(context).colorScheme.outlineVariant)],
+                  Expanded(
+                    child: Grow((t) {
+                      final grown = math.max(1, (fill * t).round());
+                      return Row(children: [
+                        pill(grown, color),
+                        if (grown < 1000) ...[const SizedBox(width: 4), pill(1000 - grown, Theme.of(context).colorScheme.outlineVariant)],
+                      ]);
+                    }),
+                  ),
                   SizedBox(width: scaled(context, 40), child: Text(share > 0 && share < 0.01 ? '<1%' : '${(share * 100).toInt()}%', maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant))),
                 ]),
               ]),
@@ -403,7 +410,7 @@ class _BalanceHistoryState extends State<BalanceHistory> {
       Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(money(totalBalance(accounts, txns, upTo: today)), style: const TextStyle(fontSize: 22)),
+            Grow((t) => Text(money((totalBalance(accounts, txns, upTo: today) * t).round()), style: const TextStyle(fontSize: 22))),
             Text.rich(
                 TextSpan(children: [
                   TextSpan(text: money(change, sign: true), style: TextStyle(color: change < 0 ? expenseColor(context) : incomeColor(context))),

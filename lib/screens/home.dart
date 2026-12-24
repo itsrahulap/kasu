@@ -98,7 +98,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(a.numbered, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                        Row(children: [
+                          Flexible(child: Text(a.numbered, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                          if (a.type == AccountType.card) _billBadge(a, txns),
+                        ]),
                         Text(money(balanceNow(a, txns)), maxLines: 1, style: const TextStyle(fontSize: 15)),
                       ]),
                     ),
@@ -108,6 +111,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ]),
         ),
       ]);
+
+  Widget _billBadge(Account card, List<Txn> txns) {
+    final today = dateOnly(DateTime.now());
+    final status = cardStatus(card, txns, today);
+    if (status.billed <= 0) return const SizedBox.shrink();
+    final color = status.dueDate.difference(today).inDays <= 3 ? expenseColor(context) : const Color(0xFFF59E0B);
+    return Padding(
+      padding: const EdgeInsets.only(left: 6, right: 4),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.receipt_long_rounded, size: 13, color: color, semanticLabel: 'Bill due'),
+        const SizedBox(width: 2),
+        Text(shortDate(status.dueDate), style: TextStyle(fontSize: 11, color: color)),
+      ]),
+    );
+  }
 
   Widget _cashFlow(List<Txn> txns) {
     final span = _span(_cashRange, txns);
@@ -183,7 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: 38,
                   height: 48,
                   child: Stack(alignment: Alignment.topCenter, children: [
-                    SizedBox.square(dimension: 38, child: CustomPaint(painter: _Ring(percent), child: Center(child: IconTile(appIcons[b.icon], appColors[b.color], size: 29, round: true)))),
+                    SizedBox.square(dimension: 38, child: Grow((t) => CustomPaint(painter: _Ring(percent, t), child: Center(child: IconTile(appIcons[b.icon], appColors[b.color], size: 29, round: true))))),
                     Align(alignment: Alignment.bottomCenter, child: Text('${math.min(percent, 100)}%', maxLines: 1, softWrap: false, style: const TextStyle(fontSize: 10))),
                   ]),
                 ),
@@ -249,15 +267,16 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _Ring extends CustomPainter {
-  _Ring(this.percent);
+  _Ring(this.percent, this.grow);
   final int percent;
+  final double grow;
   @override
   void paint(Canvas canvas, Size size) {
     if (percent <= 0) return;
     canvas.drawArc(
         Rect.fromLTWH(1.5, 1.5, size.width - 3, size.height - 3),
         math.pi * 140 / 180,
-        math.pi * 260 / 180 * math.min(percent, 100) / 100,
+        math.pi * 260 / 180 * math.min(percent, 100) / 100 * grow,
         false,
         Paint()
           ..style = PaintingStyle.stroke
@@ -267,7 +286,7 @@ class _Ring extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Ring old) => old.percent != percent;
+  bool shouldRepaint(_Ring old) => old.percent != percent || old.grow != grow;
 }
 
 class _EditCards extends StatelessWidget {

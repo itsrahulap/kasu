@@ -246,6 +246,18 @@ class ItemRow extends StatelessWidget {
   }
 }
 
+class Grow extends StatelessWidget {
+  const Grow(this.builder, {super.key});
+  final Widget Function(double t) builder;
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (_, t, _) => builder(t),
+      );
+}
+
 class CashFlowCard extends StatelessWidget {
   const CashFlowCard({super.key, required this.subtitle, required this.income, required this.expense, this.trailing, this.onTap});
   final String subtitle;
@@ -259,7 +271,7 @@ class CashFlowCard extends StatelessWidget {
           child: Row(children: [
             SizedBox(width: 24, child: icon == null ? null : Align(alignment: Alignment.centerLeft, child: CircleAvatar(radius: 10, backgroundColor: color, child: Icon(icon, size: 14, color: Colors.white)))),
             Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
-            Text(money(value), style: TextStyle(fontSize: 14, color: valueColor)),
+            Grow((t) => Text(money((value * t).round()), style: TextStyle(fontSize: 14, color: valueColor))),
           ]),
         );
     final total = income - expense;
@@ -281,12 +293,13 @@ class Donut extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         width: size,
         height: size,
-        child: CustomPaint(painter: _DonutPainter(parts, stroke, Theme.of(context).colorScheme.outlineVariant), child: Center(child: center)),
+        child: Grow((t) => CustomPaint(painter: _DonutPainter(parts, stroke, Theme.of(context).colorScheme.outlineVariant, t), child: Center(child: center))),
       );
 }
 
 class _DonutPainter extends CustomPainter {
-  _DonutPainter(this.parts, this.stroke, this.empty);
+  _DonutPainter(this.parts, this.stroke, this.empty, this.grow);
+  final double grow;
   final List<(int, Color)> parts;
   final double stroke;
   final Color empty;
@@ -303,14 +316,14 @@ class _DonutPainter extends CustomPainter {
     }
     var start = math.pi;
     for (final (value, color) in parts) {
-      final sweep = value / total * math.pi * 2;
+      final sweep = value / total * math.pi * 2 * grow;
       canvas.drawArc(rect, start, parts.length > 1 ? math.max(0.01, sweep - 0.035) : sweep, false, paint..color = color);
       start += sweep;
     }
   }
 
   @override
-  bool shouldRepaint(_DonutPainter old) => !listEquals(old.parts, parts) || old.empty != empty;
+  bool shouldRepaint(_DonutPainter old) => !listEquals(old.parts, parts) || old.empty != empty || old.grow != grow;
 }
 
 class TrendChart extends StatefulWidget {
@@ -347,10 +360,10 @@ class _TrendChartState extends State<TrendChart> {
         onHorizontalDragUpdate: (d) => pick(d.localPosition),
         onHorizontalDragEnd: (_) => clear(),
         child: RepaintBoundary(
-          child: CustomPaint(
-            size: Size(box.maxWidth, widget.height),
-            painter: _TrendPainter(widget, _selected != null && _selected! < count ? _selected : null, scheme.onSurface, scheme.secondaryContainer),
-          ),
+          child: Grow((t) => CustomPaint(
+                size: Size(box.maxWidth, widget.height),
+                painter: _TrendPainter(widget, _selected != null && _selected! < count ? _selected : null, scheme.onSurface, scheme.secondaryContainer, t),
+              )),
         ),
       );
     });
@@ -358,7 +371,8 @@ class _TrendChartState extends State<TrendChart> {
 }
 
 class _TrendPainter extends CustomPainter {
-  _TrendPainter(this.chart, this.selected, this.text, this.bubble);
+  _TrendPainter(this.chart, this.selected, this.text, this.bubble, this.grow);
+  final double grow;
   final TrendChart chart;
   final int? selected;
   final Color text, bubble;
@@ -440,10 +454,10 @@ class _TrendPainter extends CustomPainter {
     for (final (values, color) in chart.series) {
       if (values.isEmpty) continue;
       if (values.length == 1 && longest > 1) {
-        canvas.drawCircle(Offset(x(0), y(values.first)), 3, Paint()..color = color);
+        canvas.drawCircle(Offset(x(0), y(values.first * grow)), 3, Paint()..color = color);
         continue;
       }
-      final points = longest == 1 ? [Offset(left, y(values.first)), Offset(left + w, y(values.first))] : [for (var i = 0; i < values.length; i++) Offset(x(i), y(values[i]))];
+      final points = longest == 1 ? [Offset(left, y(values.first * grow)), Offset(left + w, y(values.first * grow))] : [for (var i = 0; i < values.length; i++) Offset(x(i), y(values[i] * grow))];
       final line = _curve(points);
       final area = Path.from(line)
         ..lineTo(points.last.dx, zero)

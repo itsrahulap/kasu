@@ -156,13 +156,14 @@ class _LabeledDonut extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onCenterTap,
-      child: CustomPaint(size: const Size(double.infinity, 242), painter: _LabeledPainter(slices, primary, secondary, scheme.onSurface, scheme.outlineVariant)),
+      child: Grow((t) => CustomPaint(size: const Size(double.infinity, 242), painter: _LabeledPainter(slices, primary, secondary, scheme.onSurface, scheme.outlineVariant, t))),
     );
   }
 }
 
 class _LabeledPainter extends CustomPainter {
-  _LabeledPainter(this.slices, this.primary, this.secondary, this.text, this.track);
+  _LabeledPainter(this.slices, this.primary, this.secondary, this.text, this.track, this.grow);
+  final double grow;
   final List<(String, Color, int)> slices;
   final (String, Color) primary, secondary;
   final Color text, track;
@@ -190,7 +191,7 @@ class _LabeledPainter extends CustomPainter {
     final labels = <(int, double, double, bool)>[];
     for (var i = 0; i < slices.length; i++) {
       final sweep = slices[i].$3 / total * math.pi * 2;
-      canvas.drawArc(rect, start + (slices.length > 1 ? 0.013 : 0), math.max(0.01, sweep - (slices.length > 1 ? 0.026 : 0)), false, paint..color = slices[i].$2);
+      canvas.drawArc(rect, math.pi + (start - math.pi) * grow + (slices.length > 1 ? 0.013 : 0), math.max(0.01, sweep * grow - (slices.length > 1 ? 0.026 : 0)), false, paint..color = slices[i].$2);
       final mid = start + sweep / 2;
       if (slices[i].$3 * 100 >= total) labels.add((i, mid, c.dy + (r + 18) * math.sin(mid), math.cos(mid) >= 0));
       start += sweep;

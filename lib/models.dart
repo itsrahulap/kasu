@@ -58,6 +58,45 @@ class Bill {
       paidOn: j['paidOn'] == null ? null : _date(j['paidOn']));
 }
 
+enum RepeatUnit { day, week, month, year }
+
+class Recurring {
+  Recurring({String? id, required this.kind, required this.amount, required this.accountId, this.toAccountId, this.category = 'Other', this.sub = '', this.note = '', required this.start, this.every = 1, this.unit = RepeatUnit.month, this.endsOn, this.endsAfter, this.autoConfirm = false, this.done = 0})
+      : id = id ?? newId();
+  final String id, accountId, category, sub, note;
+  final String? toAccountId;
+  final TxnKind kind;
+  final RepeatUnit unit;
+  final int amount, every, done;
+  final int? endsAfter;
+  final DateTime start;
+  final DateTime? endsOn;
+  final bool autoConfirm;
+
+  DateTime get pending {
+    final n = done * every;
+    final month = unit == RepeatUnit.month ? start.month + n : start.month;
+    final year = unit == RepeatUnit.year ? start.year + n : start.year;
+    if (unit == RepeatUnit.day || unit == RepeatUnit.week) return DateTime(start.year, start.month, start.day + n * (unit == RepeatUnit.week ? 7 : 1));
+    final last = DateTime(year, month + 1, 0).day;
+    return DateTime(year, month, start.day > last ? last : start.day);
+  }
+
+  DateTime? get next => (endsAfter != null && done >= endsAfter!) || (endsOn != null && pending.isAfter(endsOn!)) ? null : pending;
+
+  Recurring advanced() => copyWith(done: done + 1);
+  Recurring copyWith({String? category, String? sub, int? done}) => Recurring(
+      id: id, kind: kind, amount: amount, accountId: accountId, toAccountId: toAccountId, category: category ?? this.category, sub: sub ?? this.sub, note: note,
+      start: start, every: every, unit: unit, endsOn: endsOn, endsAfter: endsAfter, autoConfirm: autoConfirm, done: done ?? this.done);
+
+  Map<String, Object?> toJson() => {'id': id, 'kind': kind.name, 'amount': amount, 'accountId': accountId, 'toAccountId': toAccountId, 'category': category, 'sub': sub, 'note': note, 'start': _day(start), 'every': every, 'unit': unit.name, 'endsOn': endsOn == null ? null : _day(endsOn!), 'endsAfter': endsAfter, 'autoConfirm': autoConfirm, 'done': done};
+  factory Recurring.fromJson(Map<String, Object?> j) => Recurring(
+      id: j['id'] as String, kind: TxnKind.values.byName(j['kind'] as String), amount: j['amount'] as int, accountId: j['accountId'] as String,
+      toAccountId: j['toAccountId'] as String?, category: j['category'] as String, sub: j['sub'] as String, note: j['note'] as String,
+      start: _date(j['start']), every: j['every'] as int, unit: RepeatUnit.values.byName(j['unit'] as String),
+      endsOn: j['endsOn'] == null ? null : _date(j['endsOn']), endsAfter: j['endsAfter'] as int?, autoConfirm: j['autoConfirm'] as bool, done: j['done'] as int);
+}
+
 const appColors = [
   Color(0xFF6366F1), Color(0xFFEF4444), Color(0xFFEC4899), Color(0xFF0EA5E9), Color(0xFF22C55E), Color(0xFF66768E),
   Color(0xFF10B981), Color(0xFFF43F5E), Color(0xFFE32750), Color(0xFFF59E0B), Color(0xFF8B5CF6), Color(0xFFF97316),

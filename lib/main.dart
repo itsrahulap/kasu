@@ -34,7 +34,14 @@ Future<void> main() async {
   }
   store.addListener(() => pruneFilters(store));
   syncHomeWidgets(store);
+  await _catchUp(store);
   runApp(KasuApp(store: store));
+}
+
+Future<void> _catchUp(Store store) async {
+  try {
+    await store.runRecurring();
+  } catch (_) {}
 }
 
 class KasuApp extends StatelessWidget {
@@ -71,7 +78,9 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: () {
-      pushHomeWidgets(StoreScope.of(context));
+      final store = StoreScope.of(context);
+      _catchUp(store);
+      pushHomeWidgets(store);
       _fromWidget();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _fromWidget());

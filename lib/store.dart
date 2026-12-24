@@ -20,6 +20,7 @@ class Store extends ChangeNotifier {
   final Map<String, Txn> _txns = {};
   final Map<String, Bill> _bills = {};
   final Map<String, Budget> _budgets = {};
+  final Map<String, Recurring> _recurring = {};
   ThemeMode themeMode = ThemeMode.dark;
   List<String> homeOrder = ['balance', 'accounts', 'cashFlow', 'categories', 'budgets'];
   Set<String> homeHidden = {};
@@ -63,6 +64,8 @@ class Store extends ChangeNotifier {
           _bills[id] = Bill.fromJson(j);
         case 'budget':
           _budgets[id] = Budget.fromJson(j);
+        case 'recurring':
+          _recurring[id] = Recurring.fromJson(j);
         case 'setting' when id == 'accounts':
           accountOrder = (j['order'] as List).cast<String>();
         case 'setting' when id == 'widget':
@@ -82,7 +85,7 @@ class Store extends ChangeNotifier {
     if (db == null) return;
     final rows = await db.query('records');
     final blank = Store();
-    for (final map in [_accounts, _txns, _bills, _budgets]) {
+    for (final map in [_accounts, _txns, _bills, _budgets, _recurring]) {
       map.clear();
     }
     themeMode = blank.themeMode;
@@ -111,6 +114,10 @@ class Store extends ChangeNotifier {
   List<Txn> get txns => _sorted ??= List.unmodifiable(_txns.values.toList()..sort((a, b) => b.date.compareTo(a.date)));
   List<Bill> get bills => _bills.values.toList()..sort((a, b) => a.due.compareTo(b.due));
   List<Budget> get budgets => _budgets.values.toList();
+  List<Recurring> get recurring {
+    final far = DateTime(9999);
+    return _recurring.values.toList()..sort((a, b) => (a.next ?? far).compareTo(b.next ?? far));
+  }
   Account? account(String? id) => _accounts[id];
   List<Account> accountsOf(AccountType type) => accounts.where((a) => a.type == type).toList();
 
@@ -172,7 +179,7 @@ class Store extends ChangeNotifier {
   }
 
   bool _accountUsed(String id) =>
-      _txns.values.any((t) => t.accountId == id || t.toAccountId == id) || _bills.values.any((b) => b.accountId == id) || _budgets.values.any((b) => b.accounts.contains(id));
+      _txns.values.any((t) => t.accountId == id || t.toAccountId == id) || _bills.values.any((b) => b.accountId == id) || _recurring.values.any((r) => r.accountId == id || r.toAccountId == id) || _budgets.values.any((b) => b.accounts.contains(id));
 
   Future<bool> deleteAccount(String id) async {
     if (_accountUsed(id)) return false;
@@ -228,6 +235,7 @@ class Store extends ChangeNotifier {
 
   bool categoryUsed(TxnKind kind, String name, [String? sub]) =>
       _txns.values.any((t) => t.kind == kind && t.category == name && (sub == null || t.sub == sub)) ||
+      _recurring.values.any((r) => r.kind == kind && r.category == name && (sub == null || r.sub == sub)) ||
       (kind == TxnKind.expense && _budgets.values.any((b) => b.categories.any((c) => sub == null ? c == name || c.startsWith('$name/') : c == '$name/$sub')));
 
   Future<void> saveCategory(TxnKind kind, int? index, Category c) => _atomically(() async {
@@ -257,6 +265,10 @@ class Store extends ChangeNotifier {
       final (category, sub) = change(t.category, t.sub);
       if (category == t.category && sub == t.sub) continue;
       await saveTxn(Txn(id: t.id, kind: t.kind, amount: t.amount, date: t.date, accountId: t.accountId, toAccountId: t.toAccountId, category: category, sub: sub, note: t.note, salary: t.salary));
+    }
+    for (final r in _recurring.values.where((r) => r.kind == kind).toList()) {
+      final (category, sub) = change(r.category, r.sub);
+      if (category != r.category || sub != r.sub) await saveRecurring(r.copyWith(category: category, sub: sub));
     }
     if (kind != TxnKind.expense) return;
     for (final b in _budgets.values.toList()) {
@@ -330,6 +342,45 @@ class Store extends ChangeNotifier {
   Future<void> deleteBudget(String id) {
     _budgets.remove(id);
     return _remove('budget', id);
+  }
+
+  Future<void> saveRecurring(Recurring r) {
+    _recurring[r.id] = r;
+    return _put('recurring', r.id, r.toJson());
+  }
+
+  Future<void> deleteRecurring(String id) {
+    _recurring.remove(id);
+    return _remove('recurring', id);
+  }
+
+  Future<void> confirmRecurring(Recurring r, {DateTime? now}) => _atomically(() async {
+    final due = r.next;
+    if (due == null) return;
+    final today = now ?? DateTime.now();
+    final id = 'rec|${r.id}|${due.toIso8601String().substring(0, 10)}';
+    if (!_txns.containsKey(id)) {
+      await saveTxn(_matched(
+          Txn(id: id, kind: r.kind, amount: r.amount, date: due.isAfter(today) ? today : DateTime(due.year, due.month, due.day, 9), accountId: r.accountId, toAccountId: r.toAccountId, category: r.category, sub: r.sub, note: r.note, salary: r.kind == TxnKind.income && r.category == 'Salary'),
+          expenseCategories,
+          incomeCategories));
+    }
+    await saveRecurring(r.advanced());
+  });
+
+  Future<void> skipRecurring(Recurring r) => saveRecurring(r.advanced());
+
+  Future<void> runRecurring([DateTime? now]) async {
+    final today = now ?? DateTime.now();
+    bool due(Recurring r) => r.autoConfirm && r.next != null && !r.next!.isAfter(today);
+    if (!_recurring.values.any(due)) return;
+    await _atomically(() async {
+      for (final id in [..._recurring.keys]) {
+        while (due(_recurring[id]!)) {
+          await confirmRecurring(_recurring[id]!, now: today);
+        }
+      }
+    });
   }
 
   Future<void> payBill(Bill b, {DateTime? on, int? amount}) => _atomically(() async {
@@ -428,6 +479,7 @@ class Store extends ChangeNotifier {
         'txns': [for (final t in _txns.values) t.toJson()],
         'bills': [for (final b in _bills.values) b.toJson()],
         'budgets': [for (final b in _budgets.values) b.toJson()],
+        'recurring': [for (final r in _recurring.values) r.toJson()],
         'categories': {'expense': [for (final c in expenseCategories) c.toJson()], 'income': [for (final c in incomeCategories) c.toJson()]},
         'home': {'order': homeOrder, 'hidden': [...homeHidden], 'accounts': [...balanceAccounts]},
         'theme': themeMode.name,
@@ -440,6 +492,7 @@ class Store extends ChangeNotifier {
     final List<Txn> txns;
     final List<Bill> bills;
     final List<Budget> budgets;
+    final List<Recurring> recurring;
     final List<Category> expense, income;
     final List<String> order, hidden, shown, arranged, widgeted;
     final ThemeMode theme;
@@ -451,6 +504,7 @@ class Store extends ChangeNotifier {
       txns = read(j['txns'], Txn.fromJson);
       bills = read(j['bills'], Bill.fromJson);
       budgets = read(j['budgets'], Budget.fromJson);
+      recurring = read(j['recurring'] ?? const [], Recurring.fromJson);
       final categories = j['categories'] as Map<String, Object?>;
       expense = read(categories['expense'], Category.fromJson);
       income = read(categories['income'], Category.fromJson);
@@ -490,6 +544,9 @@ class Store extends ChangeNotifier {
       }
       for (final b in budgets) {
         await saveBudget(b);
+      }
+      for (final r in recurring) {
+        await saveRecurring(r);
       }
       expenseCategories = _merged(expense, own(expenseCategories, defaultExpenseCategories));
       incomeCategories = _merged(income, own(incomeCategories, defaultIncomeCategories));
