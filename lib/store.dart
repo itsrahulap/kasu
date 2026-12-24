@@ -69,6 +69,30 @@ class Store extends ChangeNotifier {
     return true;
   }
 
+  Future<int> importAll(List<Account> accounts, List<Txn> txns) async {
+    final fresh = txns.where((t) => !_txns.containsKey(t.id)).toList();
+    final needed = {for (final t in fresh) ...[t.accountId, t.toAccountId]};
+    final batch = _db?.batch();
+    void put(String kind, String id, Map<String, Object?> json) =>
+        batch?.insert('records', {'kind': kind, 'id': id, 'json': jsonEncode(json)}, conflictAlgorithm: ConflictAlgorithm.replace);
+    for (final a in accounts) {
+      if (_accounts.containsKey(a.id) || !needed.contains(a.id)) continue;
+      put('account', a.id, a.toJson());
+    }
+    for (final t in fresh) {
+      put('txn', t.id, t.toJson());
+    }
+    await batch?.commit(noResult: true);
+    for (final a in accounts) {
+      if (needed.contains(a.id)) _accounts.putIfAbsent(a.id, () => a);
+    }
+    for (final t in fresh) {
+      _txns[t.id] = t;
+    }
+    notifyListeners();
+    return fresh.length;
+  }
+
   Future<void> saveTxn(Txn t) {
     _txns[t.id] = t;
     return _put('txn', t.id, t.toJson());

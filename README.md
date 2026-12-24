@@ -17,10 +17,11 @@ An offline Android app, built with Flutter, to track expenses, cash, salary, cre
 | Bills | Upcoming, paid, subscriptions, mark paid |
 | Budgets | Monthly limit per category |
 | Theme | Light, dark or system |
+| Import | Settings → Import CSV, from a TrackWallet export. Importing the same file again adds nothing. Set each account's opening balance afterwards |
 
 ## Not built yet
 
-Templates, repeat entries, calendar view, filters, category editing, reminders, app lock, backup and CSV export, and reading payments from SMS or notifications.
+Templates, repeat entries, calendar view, filters, category editing, reminders, app lock, backup and CSV export, import from other apps than TrackWallet, and reading payments from SMS or notifications.
 
 > There is no backup yet. Uninstalling the app deletes your data.
 

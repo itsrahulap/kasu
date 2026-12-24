@@ -73,16 +73,24 @@ class Category {
 }
 
 const expenseCategories = [
-  Category('Food & Drinks', Icons.restaurant, Color(0xFF1F9D78), ['Groceries', 'Delivery', 'Restaurant', 'Snacks']),
+  Category('Food & Drinks', Icons.restaurant, Color(0xFF1F9D78), ['Daily Food', 'Groceries', 'Delivery', 'Restaurant', 'Snacks']),
   Category('Housing', Icons.home_outlined, Color(0xFF0B6B50), ['Rent', 'Maintenance']),
   Category('Shopping', Icons.shopping_bag_outlined, Color(0xFF3FB68E), ['Online', 'Clothes', 'Electronics']),
-  Category('Transport', Icons.directions_car_outlined, Color(0xFF5FA892), ['Fuel', 'Auto', 'Public']),
-  Category('Bills', Icons.receipt_long_outlined, Color(0xFF2C7A64), ['Electricity', 'Internet', 'Mobile', 'Water']),
+  Category('Transport', Icons.directions_car_outlined, Color(0xFF5FA892), ['Fuel', 'Auto', 'Taxi', 'Public', 'Long Distance']),
+  Category('Bills', Icons.receipt_long_outlined, Color(0xFF2C7A64), ['Electricity', 'Internet', 'Recharge', 'Water', 'Healthcare', 'Subscriptions']),
+  Category('Family', Icons.family_restroom, Color(0xFF3E9E78), []),
+  Category('Giving', Icons.volunteer_activism_outlined, Color(0xFF1F9D78), ['Home', 'Family', 'Friends']),
+  Category('Leisure', Icons.movie_outlined, Color(0xFF3FB68E), ['Entertainment', 'Hobbies', 'Vacations']),
+  Category('Vehicle', Icons.two_wheeler, Color(0xFF5FA892), ['Fuel']),
+  Category('Savings', Icons.savings_outlined, Color(0xFF0B6B50), []),
+  Category('Split', Icons.call_split, Color(0xFF2C7A64), []),
   Category('Other', Icons.category_outlined, Color(0xFF6E8781), []),
 ];
 
 const incomeCategories = [
   Category('Salary', Icons.work_outline, Color(0xFF0B6B50), []),
+  Category('Credit Card', Icons.credit_score, Color(0xFF1F9D78), ['Ruppey', 'EMI']),
+  Category('Gifts', Icons.card_giftcard, Color(0xFF3FB68E), []),
   Category('Other', Icons.category_outlined, Color(0xFF6E8781), []),
 ];
 
