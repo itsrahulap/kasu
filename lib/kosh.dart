@@ -306,3 +306,37 @@ class ShareRow extends StatelessWidget {
     );
   }
 }
+
+List<String> axisDates(List<DateTime> days, {required bool months, bool years = false}) {
+  if (days.isEmpty) return const [];
+  final n = math.min(4, days.length);
+  final thisYear = DateTime.now().year;
+  return [
+    for (var i = 0; i < n; i++)
+      () {
+        final d = days[n == 1 ? 0 : i * (days.length - 1) ~/ (n - 1)];
+        final m = monthNames[d.month - 1].substring(0, 3);
+        if (years) return '${d.year}';
+        if (months) return d.year == thisYear ? m : '$m ${d.year}';
+        return '$m ${d.day.toString().padLeft(2, '0')}';
+      }()
+  ];
+}
+
+class PeriodMenu extends StatelessWidget {
+  const PeriodMenu({super.key, required this.onPick});
+  final ValueChanged<Range> onPick;
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<Range>(
+        tooltip: 'Show menu',
+        icon: const Icon(Icons.more_vert_rounded),
+        onSelected: onPick,
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: Range.day, child: Text('Today')),
+          PopupMenuItem(value: Range.week, child: Text('This week')),
+          PopupMenuItem(value: Range.month, child: Text('This month')),
+          PopupMenuItem(value: Range.year, child: Text('This year')),
+          PopupMenuItem(value: Range.all, child: Text('All time')),
+        ],
+      );
+}

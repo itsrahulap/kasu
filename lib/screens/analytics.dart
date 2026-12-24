@@ -1,14 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../kosh.dart';
 import '../ledger.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'categories.dart';
 
-enum _Line { income, expenses, total }
+enum _Group {
+  auto('Default'),
+  day('Day'),
+  month('Month'),
+  year('Year');
 
-enum _Group { day, week, month }
+  const _Group(this.label);
+  final String label;
+}
+
+final _period = PeriodState();
+var _showIncome = true, _showExpense = true, _showTotal = false;
+var _group = _Group.auto;
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -17,122 +27,142 @@ class AnalyticsScreen extends StatefulWidget {
 }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
-  var _anchor = DateTime.now();
-  var _span = Span.year;
-  var _group = _Group.month;
-  final _lines = {_Line.income, _Line.expenses};
-
   @override
-  Widget build(BuildContext context) {
-    final all = StoreScope.of(context).txns;
-    final (start, end) = periodRange(_anchor, _span, all);
-    final txns = between(all, start, end).toList();
-    final income = sumOf(txns, TxnKind.income);
-    final expense = sumOf(txns, TxnKind.expense);
+  Widget build(BuildContext context) => ValueListenableBuilder(valueListenable: analyticsFilter, builder: (context, filter, _) => _body(context, filter));
 
-    final buckets = <DateTime, (int, int)>{};
-    DateTime keyOf(DateTime d) => switch (_group) {
-          _Group.day => dateOnly(d),
-          _Group.week => DateTime(d.year, d.month, d.day - d.weekday + 1),
+  Widget _body(BuildContext context, TxFilter filter) {
+    final all = StoreScope.of(context).txns;
+    final today = dateOnly(DateTime.now());
+    final span = _period.span(all);
+    final matching = all.where(filter.matches).toList();
+    final txns = matching.where((t) => span.contains(t.date)).toList();
+    final group = _group != _Group.auto ? _group : (span.range == Range.year || span.range == Range.all ? _Group.month : _Group.day);
+    DateTime keyOf(DateTime d) => switch (group) {
           _Group.month => DateTime(d.year, d.month),
+          _Group.year => DateTime(d.year),
+          _ => dateOnly(d),
         };
-    for (var d = start; !d.isAfter(end); d = DateTime(d.year, d.month, d.day + 1)) {
+    final last = span.last.isAfter(today) ? today : span.last;
+    final buckets = <DateTime, (int, int)>{};
+    for (var d = span.start; !d.isAfter(last); d = addDays(d, 1)) {
       buckets[keyOf(d)] = (0, 0);
     }
     for (final t in txns) {
       final key = keyOf(t.date);
-      final (i, e) = buckets[key]!;
-      buckets[key] = (i + (t.kind == TxnKind.income ? t.amount : 0), e + (t.kind == TxnKind.expense ? t.amount : 0));
+      final bucket = buckets[key];
+      if (bucket == null) continue;
+      buckets[key] = (bucket.$1 + (t.kind == TxnKind.income ? t.amount : 0), bucket.$2 + (t.kind == TxnKind.expense ? t.amount : 0));
     }
-    final values = buckets.values;
-    final keys = buckets.keys.toList();
-    final labels = {for (var i = 0; i < 4; i++) ((keys.length - 1) * i / 3).round()}.map((i) {
-      final d = keys[i].isBefore(start) ? start : keys[i];
-      return _group == _Group.month ? '${monthNames[d.month - 1].substring(0, 3)} ${d.year % 100}' : shortDate(d);
-    }).toList();
+    final keys = buckets.keys.toList(), values = buckets.values.toList();
+    final income = sumOf(txns, TxnKind.income), expense = sumOf(txns, TxnKind.expense);
+    final daysCount = last.difference(span.start).inHours ~/ 24 + 1;
+    final days = daysCount < 1 ? 1 : daysCount;
+    final previous = _period.canStep ? Span.of(_period.range, _period.offset - 1, today, span.start) : null;
 
-    final today = dateOnly(DateTime.now());
-    final last = end.isAfter(today) ? today : end;
-    final elapsed = DateTime.utc(last.year, last.month, last.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays + 1;
-    final days = elapsed < 1 ? 1 : elapsed;
+    String bucketName(DateTime d) => switch (group) {
+          _Group.month => '${monthNames[d.month - 1].substring(0, 3)} ${d.year}',
+          _Group.year => '${d.year}',
+          _ => dayText(d),
+        };
+    String point(int i) {
+      final (inc, exp) = values[i];
+      final date = bucketName(keys[i]);
+      if (_showTotal) return '$date  ${money(inc - exp)}';
+      if (_showIncome && _showExpense) return '$date  +${money(inc)}  -${money(exp)}';
+      return '$date  ${money(_showIncome ? inc : exp)}';
+    }
 
-    final subtitle = periodLabel(_anchor, _span);
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    Widget chip(String label, bool selected, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(onTap),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(color: selected ? Theme.of(context).colorScheme.secondaryContainer : null, borderRadius: BorderRadius.circular(12)),
+              child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+            ),
+          ),
+        );
 
-    return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 24), children: [
-      const ScreenTitle('Analytics'),
-      PeriodBar(
-        anchor: _anchor,
-        span: _span,
-        onChanged: (d) => setState(() => _anchor = d),
-        onSpan: (s) => setState(() {
-          _span = s;
-          _anchor = DateTime.now();
-          final (from, to) = periodRange(_anchor, s, all);
-          _group = to.difference(from).inDays > 90 ? _Group.month : _Group.day;
-        }),
-      ),
-      const SizedBox(height: 8),
-      TrendChart(
-        height: 240,
-        labels: labels,
-        series: [
-          if (_lines.contains(_Line.income)) ([for (final v in values) v.$1], incomeColor(context)),
-          if (_lines.contains(_Line.expenses)) ([for (final v in values) v.$2], expenseColor(context)),
-          if (_lines.contains(_Line.total)) ([for (final v in values) v.$1 - v.$2], Theme.of(context).colorScheme.primary),
-        ],
-      ),
-      const SizedBox(height: 8),
-      Row(children: [
-        Expanded(
-          child: Wrap(spacing: 6, children: [
-            for (final (line, name) in const [(_Line.income, 'Income'), (_Line.expenses, 'Expenses'), (_Line.total, 'Total')])
-              FilterChip(
-                label: Text(name),
-                showCheckmark: false,
-                shape: const StadiumBorder(),
-                side: BorderSide.none,
-                backgroundColor: Colors.transparent,
-                selected: _lines.contains(line),
-                onSelected: (on) => setState(() {
-                  if (on) {
-                    _lines.add(line);
-                  } else if (_lines.length > 1) {
-                    _lines.remove(line);
-                  }
-                }),
-              ),
+    Widget columns(String label, String a, String b) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+            Text(a, style: TextStyle(fontSize: 14, color: incomeColor(context))),
+            Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: ConstrainedBox(constraints: const BoxConstraints(minWidth: 84), child: Text(b, textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: expenseColor(context)))),
+            ),
           ]),
-        ),
-        PopupMenuButton<_Group>(
-          tooltip: 'Group by',
-          initialValue: _group,
-          onSelected: (g) => setState(() => _group = g),
-          itemBuilder: (_) => const [PopupMenuItem(value: _Group.day, child: Text('Day')), PopupMenuItem(value: _Group.week, child: Text('Week')), PopupMenuItem(value: _Group.month, child: Text('Month'))],
-          child: Padding(
-            padding: const EdgeInsets.all(8),
+        );
+    String average(int total, int times) => money((total / days * times).round());
+    String change(int now, int before) => before == 0 ? '-' : '${now > before ? '+' : ''}${(now - before) * 100 ~/ before.abs()}%';
+
+    return Column(children: [
+      const TabBarTitle('Analytics'),
+      PeriodHeader(state: _period, span: span, onChanged: () => setState(() {}), onFilter: () => showFilters(context, analyticsFilter)),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 16), children: [
+          FilterChipRow(analyticsFilter),
+          TrendChart(
+            height: 200,
+            rows: 5,
+            labels: axisDates(keys, months: group == _Group.month, years: group == _Group.year),
+            series: _showTotal
+                ? [([for (final v in values) v.$1 - v.$2], chartColor)]
+                : [
+                    if (_showIncome) ([for (final v in values) v.$1], incomeColor(context)),
+                    if (_showExpense) ([for (final v in values) v.$2], expenseColor(context)),
+                  ],
+            pointLabel: point,
+          ),
+          SizedBox(
+            height: 44,
             child: Row(children: [
-              const Icon(Icons.show_chart, size: 18),
-              const SizedBox(width: 4),
-              Text(switch (_group) { _Group.day => 'Day', _Group.week => 'Week', _Group.month => 'Month' }, style: const TextStyle(fontWeight: FontWeight.w600)),
+              chip('Income', _showIncome && !_showTotal, () {
+                _showTotal = false;
+                _showIncome = !_showIncome;
+              }),
+              chip('Expenses', _showExpense && !_showTotal, () {
+                _showTotal = false;
+                _showExpense = !_showExpense;
+              }),
+              chip('Total', _showTotal, () {
+                _showTotal = !_showTotal;
+                if (!_showTotal) _showIncome = _showExpense = true;
+              }),
+              const Spacer(),
+              PopupMenuButton<_Group>(
+                tooltip: 'Group by',
+                onSelected: (g) => setState(() => _group = g),
+                itemBuilder: (_) => [for (final g in _Group.values) PopupMenuItem(value: g, child: Text(g.label))],
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(children: [const Icon(Icons.show_chart_rounded, size: 18), const SizedBox(width: 2), Text(group.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))]),
+                ),
+              ),
             ]),
           ),
-        ),
-      ]),
-      const SizedBox(height: 8),
-      CashFlowCard(subtitle: subtitle, income: income, expense: expense),
-      const SizedBox(height: 8),
-      SectionCard(title: 'Average', subtitle: subtitle, children: [
-        for (final (name, length) in const [('Day', 1.0), ('Week', 7.0), ('Month', 30.44)])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(children: [
-              Expanded(child: Text(name, style: TextStyle(color: muted))),
-              Text(money((income / days * length / 100).round() * 100), style: TextStyle(color: incomeColor(context))),
-              SizedBox(width: 100, child: Text(money((expense / days * length / 100).round() * 100), textAlign: TextAlign.right, style: TextStyle(color: expenseColor(context)))),
-            ]),
-          ),
-      ]),
+          CashFlowCard(subtitle: span.label, income: income, expense: expense),
+          const SizedBox(height: 8),
+          SectionCard(title: 'Average', subtitle: span.label, children: [
+            for (final (name, times) in const [('Day', 1), ('Week', 7), ('Month', 30)]) columns(name, average(income, times), average(expense, times)),
+          ]),
+          if (previous != null) ...[
+            const SizedBox(height: 8),
+            () {
+              final before = matching.where((t) => previous.contains(t.date)).toList();
+              final inc = sumOf(before, TxnKind.income), exp = sumOf(before, TxnKind.expense);
+              return SectionCard(title: 'Compare', subtitle: 'vs. ${previous.label}', children: [
+                columns('Cash flow', money(inc), money(exp)),
+                columns('Amount', money(income - inc, sign: true), money(expense - exp, sign: true)),
+                columns('Percent', change(income, inc), change(expense, exp)),
+              ]);
+            }(),
+          ],
+        ]),
+      ),
     ]);
   }
 }

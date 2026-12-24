@@ -43,11 +43,18 @@ void main() {
     expect(store.bills.single.due, DateTime(2027, 1, 30));
   });
 
-  test('money formats in Indian grouping and rejects bad input', () {
-    expect(money(11060000), '₹1,10,600');
-    expect(money(-4050), '−₹40.50');
+  test('money formats with spaces and rejects bad input', () {
+    expect(money(11060000), '110 600₹');
+    expect(money(-4050), '-40.50₹');
     expect(parseMoney('1,200.50'), 120050);
     expect(parseMoney('-5'), null);
     expect(parseMoney('abc'), null);
+  });
+
+  test('balance series ends on the current balance', () {
+    final txns = [txn(TxnKind.transfer, 200, 12, 'b', 'c'), txn(TxnKind.expense, 500, 10, 'b')];
+    final series = balanceSeries([bank], txns, DateTime(2026, 12, 9), DateTime(2026, 12, 12));
+    expect([for (final p in series) p.$2], [1000000, 999500, 999500, 999300]);
+    expect(balanceSeries([bank], txns, DateTime(2026, 12, 9), DateTime(2026, 12, 12), monthly: true).single.$2, 999300);
   });
 }

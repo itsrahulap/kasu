@@ -1,83 +1,89 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../kosh.dart';
 import '../ledger.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'add_txn.dart';
 import 'edit_categories.dart';
 
-enum Span { week, month, year, all }
+final _period = PeriodState();
+final _filter = ValueNotifier<TxFilter>(const TxFilter());
+var _income = false;
 
-DateTime _shift(DateTime d, Span span, int by) => switch (span) {
-      Span.week => DateTime(d.year, d.month, d.day + 7 * by),
-      Span.month => DateTime(d.year, d.month + by),
-      Span.year => DateTime(d.year + by, d.month),
-      Span.all => d,
-    };
+Category categoryNamed(TxnKind kind, String name) {
+  final list = kind == TxnKind.income ? incomeCategories : expenseCategories;
+  return list.firstWhere((c) => c.name == name, orElse: () => list.firstWhere((c) => c.name == 'Other', orElse: () => Category(name, 5, 5)));
+}
 
-(DateTime, DateTime) periodRange(DateTime anchor, Span span, List<Txn> txns) {
-  final today = dateOnly(DateTime.now());
-  switch (span) {
-    case Span.week:
-      final monday = DateTime(anchor.year, anchor.month, anchor.day - anchor.weekday + 1);
-      return (monday, DateTime(monday.year, monday.month, monday.day + 6));
-    case Span.month:
-      return (DateTime(anchor.year, anchor.month), DateTime(anchor.year, anchor.month + 1, 0));
-    case Span.year:
-      return (DateTime(anchor.year), DateTime(anchor.year, 12, 31));
-    case Span.all:
-      var first = today, last = today;
-      for (final t in txns) {
-        final d = dateOnly(t.date);
-        if (d.isBefore(first)) first = d;
-        if (d.isAfter(last)) last = d;
+Future<void> showCategorySheet(BuildContext context, Category category, TxnKind kind, List<Txn> txns, String period) {
+  final mine = txns.where((t) => t.kind == kind && t.category == category.name).toList();
+  final total = mine.fold(0, (s, t) => s + t.amount);
+  final subs = <String, int>{};
+  for (final t in mine.where((t) => t.sub.isNotEmpty)) {
+    subs[t.sub] = (subs[t.sub] ?? 0) + t.amount;
+  }
+  final sorted = subs.entries.toList()..sort((a, b) => b.value - a.value);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheet) {
+      final color = kind == TxnKind.income ? incomeColor(sheet) : expenseColor(sheet);
+      void jump(ValueNotifier<TxFilter> filter, int tab) {
+        Navigator.pop(sheet);
+        filter.value = TxFilter(categories: {category.name});
+        shellTab.value = tab;
       }
-      return (first, last);
-  }
-}
 
-String periodLabel(DateTime anchor, Span span) {
-  final (start, end) = periodRange(anchor, span, const []);
-  return switch (span) {
-    Span.week => '${shortDate(start)} – ${shortDate(end)} ${end.year}',
-    Span.month => monthLabel(start),
-    Span.year => '${start.year}',
-    Span.all => 'All time',
-  };
-}
-
-class PeriodBar extends StatelessWidget {
-  const PeriodBar({super.key, required this.anchor, required this.span, required this.onChanged, required this.onSpan});
-  final DateTime anchor;
-  final Span span;
-  final ValueChanged<DateTime> onChanged;
-  final ValueChanged<Span> onSpan;
-
-  @override
-  Widget build(BuildContext context) {
-    final canGoPrevious = span != Span.all;
-    final canGoNext = canGoPrevious && !periodRange(_shift(anchor, span, 1), span, const []).$1.isAfter(DateTime.now());
-    return Row(children: [
-      const SizedBox(width: 4),
-      const Icon(Icons.calendar_today_outlined, size: 20),
-      const SizedBox(width: 12),
-      Expanded(child: Text(periodLabel(anchor, span), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-      IconButton(tooltip: 'Previous', onPressed: canGoPrevious ? () => onChanged(_shift(anchor, span, -1)) : null, icon: const Icon(Icons.chevron_left)),
-      IconButton(tooltip: 'Next', onPressed: canGoNext ? () => onChanged(_shift(anchor, span, 1)) : null, icon: const Icon(Icons.chevron_right)),
-      PopupMenuButton<Span>(
-        tooltip: 'Period length',
-        icon: const Icon(Icons.filter_list),
-        initialValue: span,
-        onSelected: onSpan,
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: Span.week, child: Text('Week')),
-          PopupMenuItem(value: Span.month, child: Text('Month')),
-          PopupMenuItem(value: Span.year, child: Text('Year')),
-          PopupMenuItem(value: Span.all, child: Text('All time')),
-        ],
-      ),
-    ]);
-  }
+      return SafeArea(
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(sheet), icon: const Icon(Icons.close_rounded)),
+              IconButton(
+                  tooltip: 'Edit',
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EditCategoriesScreen()));
+                  },
+                  icon: const Icon(Icons.edit_rounded)),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(children: [IconTile(category.icon, category.color, size: 42, round: true), const SizedBox(width: 12), Text(category.name, style: const TextStyle(fontSize: 22))]),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(children: [Expanded(child: Text(period, style: const TextStyle(fontSize: 16))), Text(money(total), style: TextStyle(fontSize: 16, color: color))]),
+            ),
+            const Divider(height: 1),
+            if (sorted.isEmpty)
+              const Padding(padding: EdgeInsets.all(28), child: Text('No subcategories', textAlign: TextAlign.center))
+            else
+              for (final e in sorted) ShareRow(icon: category.iconFor(e.key), color: category.colorFor(e.key), name: e.key, amount: e.value, total: total, amountColor: color),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 12, 8),
+              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                IconButton(tooltip: 'Analytics', onPressed: () => jump(analyticsFilter, 2), icon: const Icon(Icons.insert_chart_rounded)),
+                IconButton(tooltip: 'Transactions', onPressed: () => jump(txFilter, 3), icon: const Icon(Icons.assignment_rounded)),
+                IconButton.filledTonal(
+                    tooltip: 'New transaction',
+                    onPressed: () {
+                      Navigator.pop(sheet);
+                      showAddTxn(context, kind: kind, category: category.name);
+                    },
+                    icon: const Icon(Icons.add_rounded)),
+              ]),
+            ),
+          ]),
+        ),
+      );
+    },
+  );
 }
 
 class CategoriesScreen extends StatefulWidget {
@@ -87,74 +93,128 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
-  var _anchor = DateTime.now();
-  var _span = Span.month;
-  var _kind = TxnKind.expense;
-
   @override
   Widget build(BuildContext context) {
     final all = StoreScope.of(context).txns;
-    final (start, end) = periodRange(_anchor, _span, all);
-    final txns = between(all, start, end);
-    final totals = byCategory(txns, _kind);
-    final total = totals.values.fold(0, (s, v) => s + v);
-    final color = _kind == TxnKind.expense ? expenseColor(context) : incomeColor(context);
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    Category category(String name) => _kind == TxnKind.expense ? categoryOf(name) : incomeCategories.firstWhere((c) => c.name == name, orElse: () => incomeCategories.firstWhere((c) => c.name == 'Other'));
+    final span = _period.span(all);
+    final txns = all.where((t) => span.contains(t.date) && _filter.value.matches(t)).toList();
+    final income = sumOf(txns, TxnKind.income), expense = sumOf(txns, TxnKind.expense);
+    final kind = _income ? TxnKind.income : TxnKind.expense;
+    final totals = byCategory(txns, kind);
+    final total = _income ? income : expense;
+    final color = _income ? incomeColor(context) : expenseColor(context);
 
-    return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 88), children: [
-      ScreenTitle('Categories',
-          action: IconButton(tooltip: 'Edit categories', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EditCategoriesScreen())), icon: const Icon(Icons.edit))),
-      SegmentedButton<TxnKind>(
-        segments: const [ButtonSegment(value: TxnKind.expense, label: Text('Expense')), ButtonSegment(value: TxnKind.income, label: Text('Income'))],
-        selected: {_kind},
-        onSelectionChanged: (s) => setState(() => _kind = s.first),
-      ),
-      const SizedBox(height: 8),
-      PeriodBar(
-        anchor: _anchor,
-        span: _span,
-        onChanged: (d) => setState(() => _anchor = d),
-        onSpan: (s) => setState(() {
-          _span = s;
-          _anchor = DateTime.now();
-        }),
-      ),
-      const SizedBox(height: 8),
-      SectionCard(children: [
-        Center(
-          child: Donut(
-            size: 190,
-            stroke: 21,
-            parts: [for (final e in totals.entries) (e.value, category(e.key).color)],
-            center: Padding(padding: const EdgeInsets.all(28), child: FittedBox(child: Text(money(total), style: TextStyle(fontSize: 22, color: color)))),
+    return Column(children: [
+      TabBarTitle('Categories',
+          action: IconButton(tooltip: 'Edit categories', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EditCategoriesScreen())), icon: const Icon(Icons.edit_rounded))),
+      PeriodHeader(state: _period, span: span, onChanged: () => setState(() {}), onFilter: () async {
+        await showFilters(context, _filter);
+        if (mounted) setState(() {});
+      }),
+      ListenableBuilder(listenable: _filter, builder: (_, _) => FilterChipRow(_filter)),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
+          _LabeledDonut(
+            slices: [for (final e in totals.entries) (e.key, categoryNamed(kind, e.key).color, e.value)],
+            primary: (money(total), color),
+            secondary: (money(_income ? expense : income), _income ? expenseColor(context) : incomeColor(context)),
+            onCenterTap: () => setState(() => _income = !_income),
           ),
-        ),
-        const SizedBox(height: 16),
-        if (totals.isEmpty) Center(child: Text('Nothing in this period', style: TextStyle(color: muted))),
-        for (final e in totals.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: MergeSemantics(
-              child: Row(children: [
-                IconTile(category(e.key).icon, category(e.key).color, size: 42, round: true),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(e.key, style: TextStyle(fontSize: 15, color: muted)),
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(value: total == 0 ? 0 : e.value / total, color: category(e.key).color, minHeight: 5, borderRadius: BorderRadius.circular(3)),
-                  ]),
-                ),
-                const SizedBox(width: 16),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(money(e.value), style: TextStyle(fontSize: 15, color: color)),
-                  Text('${total == 0 ? 0 : (e.value * 100 / total).round()}%', style: TextStyle(fontSize: 12, color: muted)),
-                ]),
-              ]),
+          for (final e in totals.entries)
+            ShareRow(
+              icon: categoryNamed(kind, e.key).icon,
+              color: categoryNamed(kind, e.key).color,
+              name: e.key,
+              amount: e.value,
+              total: total,
+              amountColor: color,
+              onTap: () => showCategorySheet(context, categoryNamed(kind, e.key), kind, txns, span.label),
             ),
-          ),
-      ]),
+        ]),
+      ),
     ]);
   }
+}
+
+class _LabeledDonut extends StatelessWidget {
+  const _LabeledDonut({required this.slices, required this.primary, required this.secondary, required this.onCenterTap});
+  final List<(String, Color, int)> slices;
+  final (String, Color) primary, secondary;
+  final VoidCallback onCenterTap;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onCenterTap,
+      child: CustomPaint(size: const Size(double.infinity, 242), painter: _LabeledPainter(slices, primary, secondary, scheme.onSurface, scheme.outlineVariant)),
+    );
+  }
+}
+
+class _LabeledPainter extends CustomPainter {
+  _LabeledPainter(this.slices, this.primary, this.secondary, this.text, this.track);
+  final List<(String, Color, int)> slices;
+  final (String, Color) primary, secondary;
+  final Color text, track;
+
+  TextPainter _layout(String s, Color color, double size) =>
+      TextPainter(text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color)), textDirection: TextDirection.ltr)..layout();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    const r = 84.0;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 12;
+    final total = slices.fold(0, (s, x) => s + x.$3);
+    final big = _layout(primary.$1, primary.$2, 18), small = _layout(secondary.$1, secondary.$2, 17);
+    big.paint(canvas, Offset(c.dx - big.width / 2, c.dy - big.height + 3));
+    small.paint(canvas, Offset(c.dx - small.width / 2, c.dy + 3));
+    if (total <= 0) {
+      canvas.drawCircle(c, r, paint..color = track);
+      return;
+    }
+    var start = math.pi;
+    final labels = <(int, double, double, bool)>[];
+    for (var i = 0; i < slices.length; i++) {
+      final sweep = slices[i].$3 / total * math.pi * 2;
+      canvas.drawArc(rect, start + (slices.length > 1 ? 0.013 : 0), math.max(0.01, sweep - (slices.length > 1 ? 0.026 : 0)), false, paint..color = slices[i].$2);
+      final mid = start + sweep / 2;
+      if (slices[i].$3 * 100 >= total) labels.add((i, mid, c.dy + (r + 18) * math.sin(mid), math.cos(mid) >= 0));
+      start += sweep;
+    }
+    for (final right in [true, false]) {
+      final group = labels.where((l) => l.$4 == right).toList()..sort((a, b) => a.$3.compareTo(b.$3));
+      final ys = [for (final l in group) l.$3];
+      for (var k = 1; k < ys.length; k++) {
+        if (ys[k] - ys[k - 1] < 18) ys[k] = ys[k - 1] + 18;
+      }
+      final over = ys.isEmpty ? 0.0 : ys.last - (size.height - 9);
+      for (var k = 0; k < group.length; k++) {
+        final (i, mid, _, _) = group[k];
+        final y = over > 0 ? ys[k] - over : ys[k];
+        final color = slices[i].$2;
+        final ring = c + Offset(math.cos(mid), math.sin(mid)) * (r + 9);
+        final elbow = c.dx + (r + 20) * math.cos(mid);
+        final end = elbow + (right ? 8 : -8);
+        canvas.drawCircle(ring, 2, Paint()..color = color);
+        canvas.drawPath(
+            Path()
+              ..moveTo(ring.dx, ring.dy)
+              ..lineTo(elbow, y)
+              ..lineTo(end, y),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5
+              ..color = color);
+        final t = _layout(slices[i].$1, text, 14);
+        t.paint(canvas, Offset(right ? end + 4 : end - 4 - t.width, y - t.height / 2));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LabeledPainter old) => true;
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'kosh.dart';
 import 'screens/add_txn.dart';
 import 'screens/analytics.dart';
 import 'screens/categories.dart';
@@ -41,20 +42,31 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  var _tab = 0;
+  static const _screens = [HomeScreen(), CategoriesScreen(), AnalyticsScreen(), TransactionsScreen()];
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(child: IndexedStack(index: _tab, children: const [HomeScreen(), CategoriesScreen(), AnalyticsScreen(), TransactionsScreen()])),
-        floatingActionButton: _tab != 3 ? null : FloatingActionButton(tooltip: 'Add transaction', onPressed: () => showAddTxn(context), child: const Icon(Icons.add)),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-            NavigationDestination(icon: Icon(Icons.donut_large), label: 'Categories'),
-            NavigationDestination(icon: Icon(Icons.insert_chart_outlined), selectedIcon: Icon(Icons.insert_chart), label: 'Analytics'),
-            NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment), label: 'Transactions'),
-          ],
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: shellTab,
+        builder: (context, tab, _) => PopScope(
+          canPop: tab == 0,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) shellTab.value = 0;
+          },
+          child: Scaffold(
+            body: SafeArea(child: KeyedSubtree(key: ValueKey(tab), child: _screens[tab])),
+            floatingActionButton: tab != 3 ? null : FloatingActionButton(tooltip: 'Add transaction', onPressed: () => showAddTxn(context), child: const Icon(Icons.add_rounded)),
+            bottomNavigationBar: NavigationBar(
+              height: 64,
+              selectedIndex: tab,
+              onDestinationSelected: (i) => shellTab.value = i,
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+                NavigationDestination(icon: Icon(Icons.data_usage_outlined), selectedIcon: Icon(Icons.data_usage_rounded), label: 'Categories'),
+                NavigationDestination(icon: Icon(Icons.insert_chart_outlined), selectedIcon: Icon(Icons.insert_chart_rounded), label: 'Analytics'),
+                NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment_rounded), label: 'Transactions'),
+              ],
+            ),
+          ),
         ),
       );
 }

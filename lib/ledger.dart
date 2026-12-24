@@ -86,3 +86,19 @@ int budgetSpent(Budget b, Iterable<Txn> txns, DateTime today) {
           (b.categories.isEmpty || b.categories.contains(t.category) || b.categories.contains('${t.category}/${t.sub}'))),
       TxnKind.expense);
 }
+
+List<(DateTime, int)> balanceSeries(Iterable<Account> accounts, List<Txn> newestFirst, DateTime from, DateTime to, {bool monthly = false}) {
+  final ids = {for (final a in accounts) a.id};
+  var total = accounts.fold(0, (s, a) => s + a.opening);
+  var next = newestFirst.length - 1;
+  final out = <(DateTime, int)>[];
+  for (var d = from; !d.isAfter(to); d = DateTime(d.year, d.month, d.day + 1)) {
+    for (; next >= 0 && !dateOnly(newestFirst[next].date).isAfter(d); next--) {
+      final t = newestFirst[next];
+      if (ids.contains(t.accountId)) total += t.kind == TxnKind.income ? t.amount : -t.amount;
+      if (t.kind == TxnKind.transfer && ids.contains(t.toAccountId)) total += t.amount;
+    }
+    if (!monthly || d.day == DateTime(d.year, d.month + 1, 0).day || d == to) out.add((d, total));
+  }
+  return out;
+}

@@ -1,19 +1,19 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../kosh.dart';
 import '../ledger.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'accounts.dart';
-import 'bills.dart';
 import 'budgets.dart';
-import 'cards.dart';
-import 'cash.dart';
-import 'salary.dart';
+import 'categories.dart';
 import 'settings.dart';
 
-enum _Period { week, month, year, all }
+const _cardNames = {'balance': 'Total balance', 'accounts': 'Accounts', 'cashFlow': 'Cash flow', 'categories': 'Categories', 'budgets': 'Budgets'};
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -21,101 +21,224 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  var _period = _Period.month;
-  var _offset = 0;
+var _balanceRange = Range.all;
+var _balanceOffset = 0;
+var _cashRange = Range.month;
+var _categoryRange = Range.month;
+var _categoryIncome = false;
 
+class _HomeScreenState extends State<HomeScreen> {
   void _open(Widget screen) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
 
-  (DateTime, DateTime) _range(List<Txn> txns, DateTime today) {
-    final (start, end) = switch (_period) {
-      _Period.week => (
-          DateTime(today.year, today.month, today.day - today.weekday + 1 + 7 * _offset),
-          DateTime(today.year, today.month, today.day - today.weekday + 7 + 7 * _offset),
+  Span _span(Range range, List<Txn> txns, [int offset = 0]) =>
+      Span.of(range, offset, DateTime.now(), txns.isEmpty ? dateOnly(DateTime.now()) : dateOnly(txns.last.date));
+
+  Future<void> _pickAccounts(Store store) async {
+    final all = {for (final a in store.accounts) a.id};
+    final chosen = store.balanceAccounts.isEmpty ? {...all} : {...store.balanceAccounts};
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => StatefulBuilder(
+        builder: (context, set) => SafeArea(
+          child: ListView(shrinkWrap: true, children: [
+            const Padding(padding: EdgeInsets.all(16), child: Text('Total balance filter', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
+            for (final a in store.accounts)
+              CheckboxListTile(
+                secondary: IconTile(iconOfAccount(a), colorOfAccount(a), size: 28),
+                title: Text(a.name),
+                value: chosen.contains(a.id),
+                onChanged: (on) {
+                  set(() => on! ? chosen.add(a.id) : chosen.remove(a.id));
+                  store.saveHome(accounts: chosen.length == all.length ? {} : {...chosen});
+                },
+              ),
+          ]),
         ),
-      _Period.month => (DateTime(today.year, today.month + _offset), DateTime(today.year, today.month + _offset + 1, 0)),
-      _Period.year => (DateTime(today.year + _offset), DateTime(today.year + _offset, 12, 31)),
-      _Period.all => (txns.isEmpty ? today : dateOnly(txns.last.date), today),
-    };
-    return (start, end.isAfter(today) ? today : end);
+      ),
+    );
   }
 
-  Widget _balanceCard(Store store, List<Txn> txns, DateTime today) {
-    final (start, end) = _range(txns, today);
-    final byMonth = _period == _Period.year || (_period == _Period.all && end.difference(start).inDays > 90);
-    final dates = <DateTime>[];
-    if (byMonth) {
-      for (var m = DateTime(start.year, start.month); !m.isAfter(end); m = DateTime(m.year, m.month + 1)) {
-        final last = DateTime(m.year, m.month + 1, 0);
-        dates.add(last.isAfter(end) ? end : last);
-      }
-    } else {
-      for (var d = start; !d.isAfter(end); d = DateTime(d.year, d.month, d.day + 1)) {
-        dates.add(d);
-      }
-    }
-    final values = [for (final d in dates) totalBalance(store.accounts, txns, upTo: d)];
-    final before = totalBalance(store.accounts, txns, upTo: DateTime(start.year, start.month, start.day - 1));
-    final change = (values.isEmpty ? before : values.last) - before;
-    String label(DateTime d) => byMonth ? '${monthNames[d.month - 1].substring(0, 3)} ${d.year % 100}' : shortDate(d);
-    final labels = dates.length < 4 ? dates.map(label).toList() : [for (var i = 0; i < 4; i++) label(dates[(i * (dates.length - 1) / 3).round()])];
-    final rangeLabel = switch (_period) {
-      _Period.week => '${shortDate(start)} – ${shortDate(end)}',
-      _Period.month => monthLabel(start),
-      _Period.year => '${start.year}',
-      _Period.all => 'All time',
-    };
-
-    return SectionCard(title: 'Total balance', children: [
-      Text(money(values.isEmpty ? before : values.last), style: const TextStyle(fontSize: 30)),
+  Widget _balance(Store store, List<Txn> txns) {
+    final today = dateOnly(DateTime.now());
+    final accounts = store.accounts.where((a) => store.balanceAccounts.isEmpty || store.balanceAccounts.contains(a.id)).toList();
+    final span = _span(_balanceRange, txns, _balanceOffset);
+    final last = span.last.isAfter(today) ? today : span.last;
+    final monthly = _balanceRange == Range.year || _balanceRange == Range.all;
+    final series = balanceSeries(accounts, txns, span.start, last, monthly: monthly);
+    final change = totalBalance(accounts, txns, upTo: span.last) - totalBalance(accounts, txns, upTo: addDays(span.start, -1));
+    final stepping = _balanceRange != Range.all;
+    return SectionCard(title: 'Total balance', trailing: IconButton(tooltip: 'Filter', onPressed: () => _pickAccounts(store), icon: const Icon(Icons.filter_list_rounded)), children: [
       Row(children: [
-        Text(change > 0 ? '+${money(change)}' : money(change), style: TextStyle(color: change < 0 ? expenseColor(context) : incomeColor(context))),
-        const SizedBox(width: 8),
-        Expanded(child: Text(rangeLabel, overflow: TextOverflow.ellipsis)),
-        IconButton(tooltip: 'Previous period', onPressed: _period == _Period.all ? null : () => setState(() => _offset--), icon: const Icon(Icons.chevron_left)),
-        IconButton(tooltip: 'Next period', onPressed: _period == _Period.all || _offset >= 0 ? null : () => setState(() => _offset++), icon: const Icon(Icons.chevron_right)),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(money(totalBalance(accounts, txns)), style: const TextStyle(fontSize: 22)),
+            Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: money(change, sign: true), style: TextStyle(color: change < 0 ? expenseColor(context) : incomeColor(context))),
+                  TextSpan(text: ' ${span.label}'),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+        IconButton(tooltip: 'Previous period', onPressed: stepping ? () => setState(() => _balanceOffset--) : null, icon: const Icon(Icons.chevron_left_rounded)),
+        IconButton(tooltip: 'Next period', onPressed: stepping && _balanceOffset < 0 ? () => setState(() => _balanceOffset++) : null, icon: const Icon(Icons.chevron_right_rounded)),
       ]),
-      TrendChart(series: [(values, Theme.of(context).colorScheme.primary)], labels: labels),
       const SizedBox(height: 8),
-      SegmentedButton<_Period>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: _Period.week, label: Text('Week')),
-          ButtonSegment(value: _Period.month, label: Text('Month')),
-          ButtonSegment(value: _Period.year, label: Text('Year')),
-          ButtonSegment(value: _Period.all, label: Text('All')),
-        ],
-        selected: {_period},
-        onSelectionChanged: (s) => setState(() {
-          _period = s.first;
-          _offset = 0;
-        }),
+      TrendChart(
+        height: 124,
+        series: [([for (final p in series) p.$2], chartColor)],
+        negative: expenseColor(context),
+        labels: axisDates([for (final p in series) p.$1], months: monthly),
+        pointLabel: (i) => '${dayText(series[i].$1)}  ${money(series[i].$2)}',
       ),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (final (range, name) in const [(Range.week, 'Week'), (Range.month, 'Month'), (Range.year, 'Year'), (Range.all, 'All')])
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() {
+              _balanceRange = range;
+              _balanceOffset = 0;
+            }),
+            child: SizedBox(
+              height: 48,
+              child: Center(
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 48),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(color: _balanceRange == range ? Theme.of(context).colorScheme.secondaryContainer : null, borderRadius: BorderRadius.circular(12)),
+                  child: Text(name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                ),
+              ),
+            ),
+          ),
+      ]),
     ]);
   }
 
-  Widget _accountsCard(Store store, List<Txn> txns) {
-    final cards = store.accountsOf(AccountType.card);
-    Widget tile(AccountType type, String name, int amount) => Row(children: [
-          IconTile(accountIcon(type), accountColor(type), size: 38),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-              Text(money(amount), maxLines: 1, style: TextStyle(color: amount < 0 ? expenseColor(context) : null)),
-            ]),
+  Widget _accounts(Store store, List<Txn> txns) => SectionCard(title: 'Accounts', trailing: IconButton(tooltip: 'Accounts', onPressed: () => _open(const AccountsScreen()), icon: const Icon(Icons.chevron_right_rounded)), children: [
+        LayoutBuilder(
+          builder: (context, box) => Wrap(children: [
+            for (final a in store.accounts)
+              SizedBox(
+                width: box.maxWidth / 2,
+                height: 44,
+                child: InkWell(
+                  onTap: () {
+                    txFilter.value = TxFilter(accounts: {a.id});
+                    shellTab.value = 3;
+                  },
+                  child: Row(children: [
+                    IconTile(iconOfAccount(a), colorOfAccount(a), size: 28),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                        Text(money(balanceOf(a, txns)), maxLines: 1, style: const TextStyle(fontSize: 15)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      ]);
+
+  Widget _cashFlow(List<Txn> txns) {
+    final span = _span(_cashRange, txns);
+    var income = 0, expense = 0;
+    for (final t in txns) {
+      if (t.kind == TxnKind.transfer || !span.contains(t.date)) continue;
+      t.kind == TxnKind.income ? income += t.amount : expense += t.amount;
+    }
+    return CashFlowCard(subtitle: span.label, income: income, expense: expense, trailing: PeriodMenu(onPick: (r) => setState(() => _cashRange = r)), onTap: () => shellTab.value = 3);
+  }
+
+  Widget _categories(List<Txn> txns) {
+    final span = _span(_categoryRange, txns);
+    final kind = _categoryIncome ? TxnKind.income : TxnKind.expense;
+    final inSpan = txns.where((t) => span.contains(t.date)).toList();
+    final totals = byCategory(inSpan, kind);
+    final color = _categoryIncome ? incomeColor(context) : expenseColor(context);
+    return SectionCard(title: 'Categories', subtitle: span.label, trailing: PeriodMenu(onPick: (r) => setState(() => _categoryRange = r)), children: [
+      const SizedBox(height: 8),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(width: 12),
+        GestureDetector(
+          onTap: () => setState(() => _categoryIncome = !_categoryIncome),
+          child: Donut(
+            parts: [for (final e in totals.entries) (e.value, categoryNamed(kind, e.key).color)],
+            center: Text(_categoryIncome ? 'Income' : 'Expense', style: TextStyle(fontSize: 12, color: color)),
           ),
-        ]);
-    return SectionCard(title: 'Accounts', onTap: () => _open(const AccountsScreen()), children: [
-      LayoutBuilder(
-        builder: (context, box) => Wrap(spacing: 12, runSpacing: 16, children: [
-          for (final w in [
-            for (final a in store.accounts.where((a) => a.type != AccountType.card)) tile(a.type, a.name, balanceOf(a, txns)),
-            if (cards.isNotEmpty) tile(AccountType.card, 'Credit cards', totalBalance(cards, txns)),
-          ])
-            SizedBox(width: (box.maxWidth - 12) / 2, child: w),
-        ]),
-      ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(children: [
+            for (final e in totals.entries.take(5))
+              InkWell(
+                onTap: () => showCategorySheet(context, categoryNamed(kind, e.key), kind, inSpan, span.label),
+                child: SizedBox(
+                  height: 24,
+                  child: Row(children: [
+                    IconTile(categoryNamed(kind, e.key).icon, categoryNamed(kind, e.key).color, size: 16, round: true),
+                    const SizedBox(width: 7),
+                    Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                    Text(money(e.value), style: TextStyle(fontSize: 12, color: color)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      ]),
+    ]);
+  }
+
+  Widget _budgets(Store store, List<Txn> txns) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final today = dateOnly(DateTime.now());
+    return SectionCard(title: 'Budgets', trailing: IconButton(tooltip: 'Budgets', onPressed: () => _open(const BudgetsScreen()), icon: const Icon(Icons.chevron_right_rounded)), children: [
+      if (store.budgets.isEmpty)
+        InkWell(
+          onTap: () => _open(const BudgetsScreen()),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(children: [const Text('No budgets yet', style: TextStyle(fontSize: 12)), Text('Tap to create one', style: TextStyle(fontSize: 12, color: muted))]),
+          ),
+        ),
+      for (final b in store.budgets)
+        () {
+          final spent = budgetSpent(b, txns, today), left = b.limit - spent;
+          final percent = b.limit > 0 ? spent * 100 ~/ b.limit : 0;
+          return InkWell(
+            onTap: () => _open(const BudgetsScreen()),
+            child: SizedBox(
+              height: 60,
+              child: Row(children: [
+                SizedBox(
+                  width: 38,
+                  height: 48,
+                  child: Stack(alignment: Alignment.topCenter, children: [
+                    SizedBox.square(dimension: 38, child: CustomPaint(painter: _Ring(percent), child: Center(child: IconTile(appIcons[b.icon], appColors[b.color], size: 29, round: true)))),
+                    Align(alignment: Alignment.bottomCenter, child: Text('${math.min(percent, 100)}%', style: const TextStyle(fontSize: 10))),
+                  ]),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(b.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
+                    Text('${money(spent)} of ${money(b.limit)}', style: TextStyle(fontSize: 12, color: muted)),
+                  ]),
+                ),
+                Text(money(left), style: TextStyle(fontSize: 16, color: left > 0 ? incomeColor(context) : (left < 0 ? expenseColor(context) : null))),
+              ]),
+            ),
+          );
+        }(),
     ]);
   }
 
@@ -123,153 +246,75 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final txns = store.txns;
-    final now = DateTime.now();
-    final today = dateOnly(now);
-    final scheme = Theme.of(context).colorScheme;
-    final month = inMonth(txns, now).toList();
-    final income = sumOf(month, TxnKind.income), expense = sumOf(month, TxnKind.expense);
-    final salary = sumOf(month.where((t) => t.salary), TxnKind.income);
-    final cards = store.accountsOf(AccountType.card);
-
-    final dues = <(String, DateTime, int)>[
-      for (final b in store.bills)
-        if (b.paidOn == null && !b.subscription) (b.name, b.due, b.amount),
-      for (final c in cards)
-        if (cardStatus(c, txns, today) case final s when s.billed > 0) (c.name, s.dueDate, s.billed),
-    ]..sort((a, b) => a.$2.compareTo(b.$2));
-    final horizon = DateTime(today.year, today.month, today.day + 30);
-    final billsTotal = dues.where((d) => !d.$2.isAfter(horizon)).fold(0, (s, d) => s + d.$3);
-
-    String dueNote(DateTime due) {
-      final days = DateTime.utc(due.year, due.month, due.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
-      if (days < 0) return 'Overdue by ${-days} ${days == -1 ? 'day' : 'days'}';
-      if (days == 0) return 'Due today';
-      return 'Due in $days ${days == 1 ? 'day' : 'days'}';
-    }
-
-    Widget shortcut(IconData icon, String label, int amount, Widget screen) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => _open(screen),
-            child: Column(children: [
-              IconTile(icon, Theme.of(context).colorScheme.primary, size: 42, round: true),
-              const SizedBox(height: 6),
-              Text(label, style: const TextStyle(fontSize: 13)),
-              FittedBox(child: Text(money(amount), style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant))),
-            ]),
+    Widget card(String id) => switch (id) {
+          'balance' => _balance(store, txns),
+          'accounts' => _accounts(store, txns),
+          'cashFlow' => _cashFlow(txns),
+          'categories' => _categories(txns),
+          _ => _budgets(store, txns),
+        };
+    final shown = store.homeOrder.where((id) => !store.homeHidden.contains(id)).toList();
+    return Column(children: [
+      TabBarTitle('Home', action: IconButton(tooltip: 'Settings', onPressed: () => _open(const SettingsScreen()), icon: const Icon(Icons.settings_rounded))),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+          for (final id in shown) Padding(padding: const EdgeInsets.only(bottom: 8), child: card(id)),
+          TextButton(
+            onPressed: () => _open(const _EditCards()),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant, padding: const EdgeInsets.all(20)),
+            child: const Text('Edit cards'),
           ),
-        );
-
-    final spent = byCategory(month);
-    final budgets = store.budgets;
-    final rows = <(String, IconData, Color, int, int)>[
-      if (budgets.isNotEmpty)
-        ('Total', Icons.track_changes, appColors[5], budgets.fold(0, (s, b) => s + budgetSpent(b, txns, today)), budgets.fold(0, (s, b) => s + b.limit)),
-      for (final b in budgets) (b.name, appIcons[b.icon], appColors[b.color], budgetSpent(b, txns, today), b.limit),
-    ];
-
-    final sections = <Widget>[
-      _balanceCard(store, txns, today),
-      _accountsCard(store, txns),
-      SectionCard(children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          shortcut(Icons.payments_outlined, 'Cash', totalBalance(store.accountsOf(AccountType.cash), txns), const CashScreen()),
-          shortcut(Icons.work_outline, 'Salary', salary, const SalaryScreen()),
-          shortcut(Icons.credit_card, 'Cards', -totalBalance(cards, txns), const CardsScreen()),
-          shortcut(Icons.receipt_long_outlined, 'Bills', billsTotal, const BillsScreen()),
         ]),
-      ]),
-      if (dues.isNotEmpty)
-        SectionCard(title: 'Due soon', trailing: TextButton(onPressed: () => _open(const BillsScreen()), child: const Text('All bills')), children: [
-          for (final (name, due, amount) in dues.take(2))
-            ItemRow(
-              icon: Icons.receipt_long_outlined,
-              color: appColors[4],
-              title: name,
-              subtitle: dueNote(due),
-              amount: money(amount),
-              amountColor: due.isBefore(today) ? expenseColor(context) : null,
-              onTap: () => _open(const BillsScreen()),
-            ),
-        ]),
-      SectionCard(title: '${monthNames[now.month - 1]} salary', onTap: () => _open(const SalaryScreen()), children: [
-        if (salary == 0)
-          const Text('Not added yet')
-        else ...[
-          Text(money(salary), style: const TextStyle(fontSize: 20)),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: (expense / salary).clamp(0, 1).toDouble(), borderRadius: BorderRadius.circular(3)),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: Text('Spent ${money(expense)}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
-            Text(salary >= expense ? '${money(salary - expense)} left' : '${money(expense - salary)} over', style: TextStyle(fontSize: 12, color: salary >= expense ? incomeColor(context) : expenseColor(context))),
-          ]),
-        ],
-      ]),
-      CashFlowCard(subtitle: monthLabel(now), income: income, expense: expense),
-      SectionCard(title: 'Categories', subtitle: monthLabel(now), children: [
-        if (spent.isEmpty)
-          const Text('No spending this month')
-        else
-          Row(children: [
-            Donut(
-              parts: [for (final e in spent.entries) (e.value, categoryOf(e.key).color)],
-              center: Text('Expense', style: TextStyle(fontSize: 13, color: expenseColor(context))),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(children: [
-                for (final e in spent.entries.take(5))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(children: [
-                      IconTile(categoryOf(e.key).icon, categoryOf(e.key).color, size: 22, round: true),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
-                      Text(money(e.value), style: TextStyle(fontSize: 13, color: expenseColor(context))),
-                    ]),
-                  ),
-              ]),
-            ),
-          ]),
-      ]),
-      SectionCard(title: 'Budgets', onTap: () => _open(const BudgetsScreen()), children: [
-        if (rows.isEmpty) const Text('Set a spending limit'),
-        for (final (name, icon, color, used, limit) in rows) _budgetRow(name, icon, color, used, limit),
-      ]),
-    ];
-
-    return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 88), children: [
-      ScreenTitle('Home', action: IconButton(tooltip: 'Settings', onPressed: () => _open(const SettingsScreen()), icon: const Icon(Icons.settings))),
-      for (final s in sections) Padding(padding: const EdgeInsets.only(bottom: 8), child: s),
+      ),
     ]);
   }
+}
 
-  Widget _budgetRow(String name, IconData icon, Color color, int used, int limit) {
-    final pct = limit > 0 ? used / limit : 0.0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(children: [
-        Column(children: [
-          SizedBox(
-            width: 44,
-            height: 44,
-            child: Stack(alignment: Alignment.center, children: [
-              SizedBox.expand(child: CircularProgressIndicator(value: pct.clamp(0, 1).toDouble(), strokeWidth: 3.5, color: pct > 1 ? expenseColor(context) : (pct > 0.9 ? warnColor(context) : incomeColor(context)))),
-              IconTile(icon, color, size: 32, round: true),
-            ]),
-          ),
-          Text('${(pct * 100).round()}%', style: const TextStyle(fontSize: 11)),
-        ]),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text('${money(used)} of ${money(limit)}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ]),
-        ),
-        Text(money(limit - used), style: TextStyle(color: used > limit ? expenseColor(context) : incomeColor(context))),
-      ]),
+class _Ring extends CustomPainter {
+  _Ring(this.percent);
+  final int percent;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (percent <= 0) return;
+    canvas.drawArc(
+        Rect.fromLTWH(1.5, 1.5, size.width - 3, size.height - 3),
+        math.pi * 140 / 180,
+        math.pi * 260 / 180 * math.min(percent, 100) / 100,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 3
+          ..color = budgetColor(percent));
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) => old.percent != percent;
+}
+
+class _EditCards extends StatelessWidget {
+  const _EditCards();
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Edit cards')),
+      body: ReorderableListView(
+        onReorderItem: (from, to) {
+          final order = [...store.homeOrder];
+          order.insert(to, order.removeAt(from));
+          store.saveHome(order: order);
+        },
+        children: [
+          for (final id in store.homeOrder)
+            SwitchListTile(
+              key: ValueKey(id),
+              title: Text(_cardNames[id]!),
+              value: !store.homeHidden.contains(id),
+              onChanged: (on) => store.saveHome(hidden: on ? ({...store.homeHidden}..remove(id)) : {...store.homeHidden, id}),
+            ),
+        ],
+      ),
     );
   }
 }
