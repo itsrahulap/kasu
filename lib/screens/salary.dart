@@ -60,7 +60,7 @@ class SalaryScreen extends StatelessWidget {
               icon: Icons.work_outline,
               color: categoryOf('Salary').color,
               title: monthLabel(t.date),
-              subtitle: [shortDate(t.date), store.account(t.accountId)?.name, if (t.note.isNotEmpty) t.note].nonNulls.join(' · '),
+              subtitle: [shortDate(t.date), store.account(t.accountId)?.label, if (t.note.isNotEmpty) t.note].nonNulls.join(' · '),
               amount: money(t.amount),
               amountColor: incomeColor(context),
               onTap: () => showAddTxn(context, edit: t),

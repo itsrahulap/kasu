@@ -24,7 +24,7 @@ Future<void> _markPaid(BuildContext context, Store store, Bill bill) async {
         content: TextFormField(
           initialValue: text,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(labelText: 'Amount paid from ${store.account(bill.accountId)?.name ?? ''}', prefixText: '₹', errorText: error),
+          decoration: InputDecoration(labelText: 'Amount paid from ${store.account(bill.accountId)?.label ?? ''}', prefixText: '₹', errorText: error),
           onChanged: (v) => text = v,
         ),
         actions: [
@@ -110,7 +110,7 @@ class _BillsScreenState extends State<BillsScreen> {
       final status = cardStatus(card, txns, today);
       if (status.billed <= 0) continue;
       items.add((
-        name: '${card.name} card',
+        name: '${card.label} card',
         amount: status.billed,
         due: status.dueDate,
         icon: Icons.credit_card,
@@ -171,8 +171,8 @@ class _BillsScreenState extends State<BillsScreen> {
           ItemRow(
             icon: t.kind == TxnKind.transfer ? Icons.credit_card : Icons.receipt_long_outlined,
             color: _billColor,
-            title: t.kind == TxnKind.transfer ? '${store.account(t.toAccountId)?.name} card' : (t.note.isNotEmpty ? t.note : t.sub.isNotEmpty ? t.sub : 'Bill'),
-            subtitle: [shortDate(t.date), store.account(t.accountId)?.name].nonNulls.join(' · '),
+            title: t.kind == TxnKind.transfer ? '${store.account(t.toAccountId)?.label} card' : (t.note.isNotEmpty ? t.note : t.sub.isNotEmpty ? t.sub : 'Bill'),
+            subtitle: [shortDate(t.date), store.account(t.accountId)?.label].nonNulls.join(' · '),
             amount: money(t.amount),
             onTap: () => showAddTxn(context, edit: t),
           ),
@@ -198,7 +198,7 @@ class _BillsScreenState extends State<BillsScreen> {
             icon: Icons.play_circle_outline,
             color: _billColor,
             title: b.name,
-            subtitle: [shortDate(b.due), store.account(b.accountId)?.name].nonNulls.join(' · '),
+            subtitle: [shortDate(b.due), store.account(b.accountId)?.label].nonNulls.join(' · '),
             amount: money(b.amount),
             extra: b.due.isAfter(today) ? _repeats[b.everyMonths] : 'Mark paid',
             onTap: () => b.due.isAfter(today) ? _edit(context, b) : _markPaid(context, store, b),
@@ -297,7 +297,7 @@ class _BillEditScreenState extends State<BillEditScreen> {
           DropdownButtonFormField<String>(
             initialValue: _account,
             decoration: const InputDecoration(labelText: 'Pay from'),
-            items: [for (final a in store.accounts) DropdownMenuItem(value: a.id, child: Text(a.name))],
+            items: [for (final a in store.accounts) DropdownMenuItem(value: a.id, child: Text(a.label))],
             onChanged: (v) => _account = v,
             validator: (v) => v == null ? 'Choose an account' : null,
           ),

@@ -12,7 +12,7 @@ Widget accountTxnRow(BuildContext context, Store store, Txn t, Account view) {
   final transfer = t.kind == TxnKind.transfer;
   final incoming = transfer ? t.toAccountId == view.id : t.kind == TxnKind.income;
   final category = categoryOf(t.category);
-  final other = store.account(incoming ? t.accountId : t.toAccountId)?.name;
+  final other = store.account(incoming ? t.accountId : t.toAccountId)?.label;
   return ItemRow(
     icon: transfer ? Icons.swap_horiz : category.iconFor(t.sub),
     color: transfer ? appColors[5] : category.colorFor(t.sub),
@@ -115,7 +115,7 @@ class _CashScreenState extends State<CashScreen> {
       body: ListView(padding: const EdgeInsets.all(12), children: [
         if (wallets.length > 1)
           Wrap(spacing: 8, children: [
-            for (final w in wallets) ChoiceChip(label: Text(w.name), selected: w.id == cash.id, onSelected: (_) => setState(() => _selected = w.id)),
+            for (final w in wallets) ChoiceChip(label: Text(w.label), selected: w.id == cash.id, onSelected: (_) => setState(() => _selected = w.id)),
           ]),
         SectionCard(title: 'Cash in wallet', children: [
           Text(money(balanceOf(cash, mine, upTo: dateOnly(now))), style: const TextStyle(fontSize: 30)),

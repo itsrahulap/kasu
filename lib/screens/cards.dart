@@ -70,7 +70,7 @@ class CardsScreen extends StatelessWidget {
               ItemRow(
                 icon: Icons.credit_card,
                 color: _cardColors[i % 2],
-                title: cards[i].name,
+                title: cards[i].label,
                 subtitle: cards[i].last4.isEmpty ? null : '•••• ${cards[i].last4}',
                 amount: money(statuses[i].outstanding),
                 amountColor: expenseColor(context),
@@ -119,7 +119,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
         .toList();
     final muted = TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant);
     return Scaffold(
-      appBar: AppBar(title: Text(card.name), actions: [IconButton(tooltip: 'Edit card', onPressed: () => _openAccounts(context), icon: const Icon(Icons.edit_outlined))]),
+      appBar: AppBar(title: Text(card.label), actions: [IconButton(tooltip: 'Edit card', onPressed: () => _openAccounts(context), icon: const Icon(Icons.edit_outlined))]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         SectionCard(title: 'Outstanding', children: [
           Text(money(status.outstanding), style: TextStyle(fontSize: 30, color: expenseColor(context))),

@@ -75,7 +75,26 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
 
     Widget overview() {
       final totals = byCategory(txns, TxnKind.expense);
+      final series = budgetSeries(all, window, today);
       return ListView(padding: const EdgeInsets.symmetric(vertical: 16), children: [
+        if (series.values.isNotEmpty) ...[
+          TrendChart(
+            height: 160,
+            limit: b.limit,
+            series: [
+              if (series.actual < series.values.length) (series.values, muted.withValues(alpha: 0.6)),
+              (series.values.sublist(0, series.actual), budgetColor(budgetPercent(spent, b.limit))),
+            ],
+            labels: axisDates(series.days, months: series.monthly),
+            pointLabel: (i) => '${dayText(series.days[i])}  ${money(series.values[i])}${i < series.actual ? '' : ' forecast'}',
+          ),
+          if (series.actual < series.values.length)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Forecast: ${money(series.values.last)} by ${dayText(series.days.last)}', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: tone(b.limit - series.values.last))),
+            ),
+          const SizedBox(height: 16),
+        ],
         Row(children: [
           stat(money(left), 'Left to spend', tone(left)),
           stat(elapsed < 1 ? '-' : money((spent / elapsed).round()), 'Daily average', left < 0 ? expenseColor(context) : incomeColor(context)),

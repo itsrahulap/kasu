@@ -10,6 +10,13 @@ void main() {
   Txn txn(TxnKind kind, int amount, int day, String from, [String? to]) =>
       Txn(kind: kind, amount: amount, date: DateTime(2026, 12, day, 18), accountId: from, toAccountId: to);
 
+  test('short name replaces the account name and cards keep their number', () {
+    final card = Account(name: 'Very Long Bank Card', type: AccountType.card, last4: '4321');
+    expect(card.numbered, 'Very Long Bank Card •• 4321');
+    final renamed = Account.fromJson(Account(name: card.name, type: card.type, last4: card.last4, shortName: 'Blue').toJson());
+    expect((renamed.label, renamed.numbered), ('Blue', 'Blue •• 4321'));
+  });
+
   test('transfers move money without counting as spending', () {
     final txns = [txn(TxnKind.expense, 50000, 10, 'c'), txn(TxnKind.transfer, 50000, 20, 'b', 'c')];
     expect(balanceOf(bank, txns), 950000);

@@ -143,7 +143,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 chips(_kinds, const [(TxnKind.income, 'Income'), (TxnKind.expense, 'Expense'), (TxnKind.transfer, 'Transfer')]),
                 const Text('Accounts', style: heading),
-                chips(_accounts, [for (final a in store.accounts) (a.id, a.name)]),
+                chips(_accounts, [for (final a in store.accounts) (a.id, a.label)]),
                 const Text('Categories', style: heading),
                 chips(_categories, [for (final name in {for (final c in [...expenseCategories, ...incomeCategories]) c.name}) (name, name)]),
               ]),
@@ -173,7 +173,7 @@ class FilterChipRow extends StatelessWidget {
     final chips = <(String, TxFilter)>[
       for (final k in f.kinds) (k.name, TxFilter(kinds: {...f.kinds}..remove(k), accounts: f.accounts, categories: f.categories)),
       for (final c in f.categories) (c, TxFilter(kinds: f.kinds, accounts: f.accounts, categories: {...f.categories}..remove(c))),
-      for (final a in f.accounts) (store.account(a)?.name ?? '?', TxFilter(kinds: f.kinds, accounts: {...f.accounts}..remove(a), categories: f.categories)),
+      for (final a in f.accounts) (store.account(a)?.label ?? '?', TxFilter(kinds: f.kinds, accounts: {...f.accounts}..remove(a), categories: f.categories)),
     ];
     if (chips.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -221,7 +221,7 @@ class TxRow extends StatelessWidget {
       return Row(children: [
         Icon(iconOfAccount(a), size: 12, color: color),
         const SizedBox(width: 2),
-        Flexible(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: color))),
+        Flexible(child: Text(a.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: color))),
       ]);
     }
 

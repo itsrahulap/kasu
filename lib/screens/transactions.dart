@@ -28,7 +28,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   bool _matches(Store store, Txn t, String q) =>
       q.isEmpty ||
-      [t.note, t.category, t.sub, store.account(t.accountId)?.name ?? '', store.account(t.toAccountId)?.name ?? '', '${t.amount / 100}'].any((s) => s.toLowerCase().contains(q));
+      [t.note, t.category, t.sub, store.account(t.accountId)?.name ?? '', store.account(t.accountId)?.shortName ?? '', store.account(t.toAccountId)?.name ?? '', store.account(t.toAccountId)?.shortName ?? '', '${t.amount / 100}'].any((s) => s.toLowerCase().contains(q));
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(valueListenable: txFilter, builder: (context, filter, _) => _body(context, filter));

@@ -96,6 +96,33 @@ List<({DateTime from, DateTime to})> budgetPeriods(Budget b, DateTime today) {
   return out;
 }
 
+({List<DateTime> days, List<int> values, int actual, bool monthly}) budgetSeries(Iterable<Txn> counted, ({DateTime from, DateTime to}) window, DateTime today) {
+  final end = window.to.year == 9999 ? today : window.to;
+  final days = <DateTime>[], values = <int>[];
+  int length(DateTime from, DateTime to) => to.difference(from).inHours ~/ 24 + 1;
+  final monthly = length(window.from, end) > 92;
+  if (window.from.isAfter(today)) return (days: days, values: values, actual: 0, monthly: monthly);
+  final perDay = <DateTime, int>{};
+  for (final t in between(counted, window.from, window.to)) {
+    perDay[dateOnly(t.date)] = (perDay[dateOnly(t.date)] ?? 0) + t.amount;
+  }
+  final now = end.isBefore(today) ? end : today;
+  var total = 0, spent = 0, actual = 0;
+  for (var d = window.from; !d.isAfter(end); d = DateTime(d.year, d.month, d.day + 1)) {
+    total += perDay[d] ?? 0;
+    if (d == now) spent = total;
+    if (monthly && d.day != DateTime(d.year, d.month + 1, 0).day && d != end && d != now) continue;
+    days.add(d);
+    if (d.isAfter(now)) {
+      values.add(spent + spent * (length(now, d) - 1) ~/ length(window.from, now));
+    } else {
+      values.add(total);
+      actual++;
+    }
+  }
+  return (days: days, values: values, actual: actual, monthly: monthly);
+}
+
 List<(DateTime, int)> balanceSeries(Iterable<Account> accounts, List<Txn> newestFirst, DateTime from, DateTime to, {bool monthly = false}) {
   final ids = {for (final a in accounts) a.id};
   var total = accounts.fold(0, (s, a) => s + a.opening);

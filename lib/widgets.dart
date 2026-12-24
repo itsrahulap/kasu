@@ -260,13 +260,14 @@ class _DonutPainter extends CustomPainter {
 }
 
 class TrendChart extends StatefulWidget {
-  const TrendChart({super.key, required this.series, required this.labels, this.height = 160, this.negative, this.pointLabel, this.rows = 4});
+  const TrendChart({super.key, required this.series, required this.labels, this.height = 160, this.negative, this.pointLabel, this.rows = 4, this.limit});
   final List<(List<int>, Color)> series;
   final List<String> labels;
   final double height;
   final Color? negative;
   final String Function(int index)? pointLabel;
   final int rows;
+  final int? limit;
   @override
   State<TrendChart> createState() => _TrendChartState();
 }
@@ -337,11 +338,15 @@ class _TrendPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    var min = 0.0, max = 0.0, first = true;
+    var min = 0.0, max = (chart.limit ?? 0).toDouble(), first = true;
+    var longest = 0;
+    for (final (values, _) in chart.series) {
+      longest = math.max(longest, values.length);
+    }
     for (final (values, _) in chart.series) {
       for (final v in values) {
         if (first || v < min) min = v.toDouble();
-        if (first || v > max) max = v.toDouble();
+        if (v > max) max = v.toDouble();
         first = false;
       }
     }
@@ -368,10 +373,19 @@ class _TrendPainter extends CustomPainter {
       t.paint(canvas, Offset((left + w * f - t.width / 2).clamp(0.0, size.width - t.width), size.height - t.height));
     }
     final zero = y(0).clamp(head, bottom).toDouble();
-    double x(int i, int n) => n == 1 ? left : left + w * i / (n - 1);
+    double x(int i) => longest < 2 ? left : left + w * i / (longest - 1);
+    final limit = chart.limit;
+    if (limit != null) {
+      final dash = Paint()
+        ..color = text.withValues(alpha: 0.5)
+        ..strokeWidth = 1;
+      for (var from = left; from < left + w; from += 9) {
+        canvas.drawLine(Offset(from, y(limit)), Offset(math.min(from + 5, left + w), y(limit)), dash);
+      }
+    }
     for (final (values, color) in chart.series) {
       if (values.isEmpty) continue;
-      final points = values.length == 1 ? [Offset(left, y(values.first)), Offset(left + w, y(values.first))] : [for (var i = 0; i < values.length; i++) Offset(x(i, values.length), y(values[i]))];
+      final points = longest == 1 ? [Offset(left, y(values.first)), Offset(left + w, y(values.first))] : [for (var i = 0; i < values.length; i++) Offset(x(i), y(values[i]))];
       final line = _curve(points);
       final area = Path.from(line)
         ..lineTo(points.last.dx, zero)
@@ -409,7 +423,7 @@ class _TrendPainter extends CustomPainter {
     final sel = selected;
     if (sel == null || chart.pointLabel == null) return;
     final (values, color) = chart.series.first;
-    final at = Offset(x(sel, values.length), y(values[sel]));
+    final at = Offset(x(sel), y(values[sel]));
     canvas.drawLine(Offset(at.dx, head), Offset(at.dx, bottom), Paint()..color = text.withValues(alpha: 0.5));
     canvas.drawCircle(at, 4, Paint()..color = color);
     final t = _layout(chart.pointLabel!(sel));

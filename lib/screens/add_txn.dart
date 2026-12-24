@@ -31,14 +31,19 @@ double? evalExpr(String expr) {
   return result.isFinite ? result : null;
 }
 
-Future<void> showAddTxn(BuildContext context, {Txn? edit, TxnKind kind = TxnKind.expense, String? accountId, String? toAccountId, int? amount, bool salary = false, String? category, DateTime? date}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      builder: (_) => _AddSheet(edit: edit, kind: kind, accountId: accountId, toAccountId: toAccountId, amount: amount, salary: salary, category: category, date: date),
-    );
+Future<void> showAddTxn(BuildContext context, {Txn? edit, TxnKind kind = TxnKind.expense, String? accountId, String? toAccountId, int? amount, bool salary = false, String? category, DateTime? date}) {
+  if (StoreScope.of(context).accounts.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add an account first')));
+    return newAccount(context);
+  }
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    builder: (_) => _AddSheet(edit: edit, kind: kind, accountId: accountId, toAccountId: toAccountId, amount: amount, salary: salary, category: category, date: date),
+  );
+}
 
 class _AddSheet extends StatefulWidget {
   const _AddSheet({this.edit, required this.kind, this.accountId, this.toAccountId, this.amount, required this.salary, this.category, this.date});
@@ -185,7 +190,7 @@ class _AddSheetState extends State<_AddSheet> {
         selected: accounts.indexWhere((a) => a.id == selected),
         children: [
           for (final a in accounts)
-            _chip(a.name, IconTile(iconOfAccount(a), colorOfAccount(a), size: 28), colorOfAccount(a), a.id == selected, () => setState(() => onPick(a.id)),
+            _chip(a.label, IconTile(iconOfAccount(a), colorOfAccount(a), size: 28), colorOfAccount(a), a.id == selected, () => setState(() => onPick(a.id)),
                 height: 48, note: money(balanceOf(a, txns))),
         ],
       );

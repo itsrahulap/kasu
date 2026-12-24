@@ -62,7 +62,6 @@ class Store extends ChangeNotifier {
       }
     }
     if (!rows.any((r) => r['kind'] == 'setting' && r['id'] == 'budgets')) await store.seedBudgets();
-    if (store._accounts.isEmpty) await store.saveAccount(Account(name: 'Cash', type: AccountType.cash));
     return store;
   }
 
@@ -294,7 +293,7 @@ class Store extends ChangeNotifier {
       ids[a.id] = old?.id ?? a.id;
       await saveAccount(old == null
           ? a
-          : Account(id: old.id, name: a.name, type: a.type, opening: a.opening, limit: old.limit, statementDay: old.statementDay, dueDay: old.dueDay, last4: a.last4, icon: a.icon, color: a.color));
+          : Account(id: old.id, name: a.name, type: a.type, opening: a.opening, limit: old.limit, statementDay: old.statementDay, dueDay: old.dueDay, last4: a.last4, shortName: old.shortName, icon: a.icon, color: a.color));
     }
     String key(Txn t, String from) => '${t.kind.name}|${t.amount}|${t.date.millisecondsSinceEpoch ~/ 1000}|$from';
     final have = <String, int>{};

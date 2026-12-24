@@ -180,7 +180,7 @@ class _BudgetFormState extends State<_BudgetForm> {
           for (final a in accounts)
             CheckboxListTile(
               secondary: IconTile(iconOfAccount(a), colorOfAccount(a), size: 36),
-              title: Text(a.name),
+              title: Text(a.label),
               value: chosen.contains(a.id),
               onChanged: (on) => set(() => on! ? chosen.add(a.id) : chosen.remove(a.id)),
             ),

@@ -25,6 +25,8 @@ Color colorOfAccount(Account a) => a.color == null ? accountColor(a.type) : appC
 
 final _sheetPeriod = PeriodState()..range = Range.all;
 
+Future<void> newAccount(BuildContext context) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const _AccountForm(null)));
+
 Future<void> showAccountSheet(BuildContext context, String id) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -59,7 +61,7 @@ Future<void> showAccountSheet(BuildContext context, String id) => showModalBotto
                 child: Row(children: [
                   IconTile(iconOfAccount(a), colorOfAccount(a), size: 42),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22))),
+                  Expanded(child: Text(a.numbered, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22))),
                 ]),
               ),
               if (a.type == AccountType.card && a.limit > 0)
@@ -104,7 +106,7 @@ class AccountsScreen extends StatelessWidget {
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             leading: IconTile(iconOfAccount(a), colorOfAccount(a), size: 44),
-            title: Text(a.name),
+            title: Text(a.numbered),
             subtitle: Text(money(balanceOf(a, txns)), style: TextStyle(color: balanceOf(a, txns) < 0 ? expenseColor(context) : null)),
             onTap: () => showAccountSheet(context, a.id),
           ),
@@ -127,6 +129,7 @@ class _AccountFormState extends State<_AccountForm> {
   late var _color = widget.account?.color ?? _defaultColor(_type);
   late var _customIcon = widget.account?.icon != null;
   late final _name = TextEditingController(text: widget.account?.name);
+  late final _short = TextEditingController(text: widget.account?.shortName);
   final _balance = TextEditingController();
   late final _limit = TextEditingController(text: _plain(widget.account?.limit ?? 0));
   late final _statement = TextEditingController(text: '${widget.account?.statementDay ?? 1}');
@@ -151,7 +154,7 @@ class _AccountFormState extends State<_AccountForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _balance, _limit, _statement, _due, _last4]) {
+    for (final c in [_name, _short, _balance, _limit, _statement, _due, _last4]) {
       c.dispose();
     }
     super.dispose();
@@ -180,6 +183,7 @@ class _AccountFormState extends State<_AccountForm> {
       statementDay: card ? int.parse(_statement.text) : 1,
       dueDay: card ? int.parse(_due.text) : 1,
       last4: _last4.text.trim(),
+      shortName: _short.text.trim(),
       icon: _customIcon ? _icon : null,
       color: _customIcon ? _color : null,
     ));
@@ -266,7 +270,9 @@ class _AccountFormState extends State<_AccountForm> {
               _customIcon = true;
             }),
           ),
-          const Divider(height: 32),
+          const SizedBox(height: 12),
+          _field(_short, 'Short name (optional)', maxLength: 16),
+          const Divider(height: 20),
           _field(_balance, card ? 'Amount owed now' : 'Current balance', check: _amount, keyboard: decimal),
           if (card) _field(_limit, 'Credit limit', check: (v) => (_signed(v) ?? -1) < 0 ? 'Enter an amount' : null, keyboard: decimal),
           Container(
