@@ -165,8 +165,8 @@ class _AddSheetState extends State<_AddSheet> {
 
   void _shift(int days) => setState(() => _date = DateTime(_date.year, _date.month, _date.day + days, _date.hour, _date.minute));
 
-  Widget _chip(String label, Widget leading, Color color, bool selected, VoidCallback onTap, {String? note}) =>
-      AppChip(label, leading: leading, color: color, selected: selected, onTap: onTap, note: note);
+  Widget _chip(String label, Widget leading, Color color, bool selected, VoidCallback onTap, {String? note, bool solid = false}) =>
+      AppChip(label, leading: leading, color: color, selected: selected, onTap: onTap, note: note, solid: solid);
 
   Widget _accountChips(List<Account> accounts, List<Txn> txns, String? selected, ValueChanged<String> onPick) => _ChipRow(
         height: 42,
@@ -308,7 +308,7 @@ class _AddSheetState extends State<_AddSheet> {
                   selected: categories.indexWhere((c) => c.name == _category),
                   children: [
                     for (final c in categories)
-                      _chip(c.name, IconTile(c.icon, c.color, size: 24, round: true), c.color, c.name == _category, () => setState(() {
+                      _chip(c.name, Icon(c.icon, size: 18, color: Colors.white), c.color, c.name == _category, solid: true, () => setState(() {
                             if (c.name != _category) _sub = '';
                             _category = c.name;
                           })),
@@ -322,7 +322,7 @@ class _AddSheetState extends State<_AddSheet> {
                     selected: category.subs.indexOf(_sub),
                     children: [
                       for (final sub in category.subs)
-                        _chip(sub, IconTile(category.iconFor(sub), category.colorFor(sub), size: 24, round: true), category.colorFor(sub), sub == _sub, () => setState(() => _sub = sub == _sub ? '' : sub)),
+                        _chip(sub, Icon(category.iconFor(sub), size: 18, color: Colors.white), category.colorFor(sub), sub == _sub, solid: true, () => setState(() => _sub = sub == _sub ? '' : sub)),
                     ],
                   ),
                 ],

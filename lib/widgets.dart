@@ -111,31 +111,31 @@ class EmptyState extends StatelessWidget {
 }
 
 class AppChip extends StatelessWidget {
-  const AppChip(this.label, {super.key, this.leading, required this.color, required this.selected, required this.onTap, this.note, this.removable = false});
+  const AppChip(this.label, {super.key, this.leading, required this.color, required this.selected, required this.onTap, this.note, this.removable = false, this.solid = false});
   final String label;
   final String? note;
   final Widget? leading;
   final Color color;
-  final bool selected, removable;
+  final bool selected, removable, solid;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(12);
-    final ink = selected ? Colors.white : scheme.onSurface;
+    final ink = selected || solid ? Colors.white : scheme.onSurface;
     return Semantics(
       selected: selected,
       button: true,
       hint: removable ? 'Remove filter' : null,
       child: Material(
-        color: selected ? color : scheme.secondaryContainer,
-        borderRadius: radius,
+        color: selected || solid ? color : scheme.secondaryContainer,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: solid && selected ? BorderSide(color: scheme.onSurface, width: 2) : BorderSide.none),
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
           child: Container(
             height: scaled(context, note == null ? 32 : 42),
-            padding: EdgeInsets.only(left: leading == null ? 12 : 4, right: removable ? 6 : 12),
+            padding: EdgeInsets.only(left: leading == null || solid ? 12 : 4, right: removable ? 6 : 12),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (leading != null) ...[leading!, const SizedBox(width: 8)],
               Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
