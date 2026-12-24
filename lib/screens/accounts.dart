@@ -282,15 +282,17 @@ class _AccountFormState extends State<_AccountForm> {
               ButtonSegment(value: AccountType.card, label: Text('Credit')),
             ],
             selected: {_type},
-            onSelectionChanged: widget.account == null
-                ? (s) => setState(() {
+            onSelectionChanged: (s) => setState(() {
+                      final text = _balance.text.trim();
+                      if ((s.first == AccountType.card) != (_type == AccountType.card) && (_signed(text) ?? 0) != 0) {
+                        _balance.text = text.startsWith('-') ? text.substring(1) : '-$text';
+                      }
                       _type = s.first;
                       if (!_customIcon) {
                         _icon = _defaultIcon(_type);
                         _color = _defaultColor(_type);
                       }
-                    })
-                : null,
+                    }),
           ),
           const SizedBox(height: 16),
           NameWithIcon(
