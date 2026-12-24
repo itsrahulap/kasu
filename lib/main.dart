@@ -6,6 +6,7 @@ import 'kosh.dart';
 import 'screens/add_txn.dart';
 import 'screens/analytics.dart';
 import 'screens/budgets.dart';
+import 'screens/cards.dart';
 import 'screens/categories.dart';
 import 'screens/home.dart';
 import 'screens/transactions.dart';
@@ -64,7 +65,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   static const _screens = [HomeScreen(), CategoriesScreen(), AnalyticsScreen(), TransactionsScreen()];
   late final AppLifecycleListener _lifecycle;
-  var _budgetsOpen = false;
+  var _budgetsOpen = false, _cardsOpen = false;
 
   @override
   void initState() {
@@ -98,6 +99,11 @@ class _ShellState extends State<Shell> {
       _budgetsOpen = true;
       await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BudgetsScreen()));
       _budgetsOpen = false;
+    }
+    if (action == 'cards' && !_cardsOpen && mounted) {
+      _cardsOpen = true;
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const CardsScreen()));
+      _cardsOpen = false;
     }
   }
 

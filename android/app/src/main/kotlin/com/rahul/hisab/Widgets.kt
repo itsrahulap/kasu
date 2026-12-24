@@ -57,7 +57,7 @@ abstract class KasuWidget(private val layout: Int) : AppWidgetProvider() {
 
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            for (widget in listOf(BalanceWidget(), BudgetsWidget())) {
+            for (widget in listOf(BalanceWidget(), BudgetsWidget(), CardsWidget())) {
                 val ids = manager.getAppWidgetIds(ComponentName(context, widget.javaClass))
                 if (ids.isNotEmpty()) widget.onUpdate(context, manager, ids)
             }
@@ -166,5 +166,40 @@ class BudgetsWidget : KasuWidget(R.layout.widget_budgets) {
         }
         canvas.drawText("$percent%", size / 2, size / 2 - (text.ascent() + text.descent()) / 2, text)
         return bitmap
+    }
+}
+
+class CardsWidget : KasuWidget(R.layout.widget_cards) {
+    override fun render(context: Context, views: RemoteViews, data: SharedPreferences, width: Int, height: Int) {
+        val dues = data.getString("dues", "0")!!.toInt()
+        val title = when {
+            data.getString("cards", "0") == "0" -> "No credit cards yet"
+            dues == 0 -> "No card dues"
+            else -> "Card dues"
+        }
+        views.setTextViewText(R.id.title, title)
+        views.setTextViewText(R.id.total, data.getString("dueTotal", "0₹"))
+        val shown = dues.coerceAtMost(if (height < 110) 1 else if (height < 165) 2 else 3)
+        val narrow = width < 180
+        show(views, R.id.header, height >= 110 || dues == 0)
+        show(views, R.id.total, dues > 0 && !narrow)
+        pad(context, views, R.id.root, if (narrow) 8 else 14, if (height >= 110) 12 else 4, if (height >= 110) 12 else 4)
+        val rows = listOf(
+            listOf(R.id.row0, R.id.dueName0, R.id.dueWhen0, R.id.dueAmount0),
+            listOf(R.id.row1, R.id.dueName1, R.id.dueWhen1, R.id.dueAmount1),
+            listOf(R.id.row2, R.id.dueName2, R.id.dueWhen2, R.id.dueAmount2),
+        )
+        rows.forEachIndexed { i, (row, name, due, amount) ->
+            show(views, row, i < shown)
+            if (i >= shown) return@forEachIndexed
+            val owed = data.getString("dueAmount$i", "")!!
+            val date = data.getString("dueWhen$i", "")!!
+            views.setTextViewText(name, data.getString("dueName$i", ""))
+            views.setTextViewText(due, if (narrow) "$owed · $date" else date)
+            views.setTextColor(due, Color.parseColor(if (data.getString("dueSoon$i", "0") == "1") "#FF7A5C" else "#A9ABB4"))
+            views.setTextViewText(amount, owed)
+            show(views, amount, !narrow)
+        }
+        open(context, views, R.id.root, "cards", 9)
     }
 }

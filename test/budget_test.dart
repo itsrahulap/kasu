@@ -82,5 +82,10 @@ void main() {
     await store.saveWidgetBudgets(['y', 'gone']);
     final picked = widgetData(store, DateTime(2026, 12, 4));
     expect((picked['count'], picked['name0']), ('1', 'y'));
+    await store.saveAccount(Account(id: 'c', name: 'Visa', type: AccountType.card, statementDay: 1, dueDay: 5, last4: '1234'));
+    await store.saveTxn(spend('c', 'Other', '', 900, DateTime(2026, 11, 20)));
+    final due = widgetData(store, DateTime(2026, 12, 4));
+    expect((due['dues'], due['dueName0'], due['dueWhen0'], due['dueAmount0'], due['dueSoon0']), ('1', 'Visa •• 1234', 'Due 5 Dec', '9₹', '1'));
+    expect(widgetData(store, DateTime(2026, 12, 6))['dueWhen0'], 'Overdue 5 Dec');
   });
 }

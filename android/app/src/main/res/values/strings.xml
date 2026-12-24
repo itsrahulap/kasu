@@ -2,5 +2,7 @@
     <string name="widget_balance">Kasu balance</string>
     <string name="widget_balance_text">Total balance and this month</string>
     <string name="widget_budgets">Kasu budgets</string>
-    <string name="widget_budgets_text">What is left in your first three budgets</string>
+    <string name="widget_budgets_text">What is left in your budgets</string>
+    <string name="widget_cards">Kasu card dues</string>
+    <string name="widget_cards_text">Credit card bills waiting to be paid</string>
 </resources>

@@ -16,7 +16,23 @@ Map<String, String> widgetData(Store store, DateTime now) {
   final accounts = store.accounts.where((a) => store.balanceAccounts.isEmpty || store.balanceAccounts.contains(a.id));
   final chosen = [for (final id in store.widgetBudgets) ...store.budgets.where((b) => b.id == id)];
   final budgets = (chosen.isEmpty ? store.budgets : chosen).take(3).toList();
+  final cards = store.accountsOf(AccountType.card);
+  final dues = [
+    for (final c in cards)
+      if (cardStatus(c, txns, today) case final status when status.billed > 0) (card: c, status: status),
+  ]..sort((a, b) => a.status.dueDate.compareTo(b.status.dueDate));
   return {
+    'cards': '${cards.length}',
+    'dues': '${dues.length}',
+    'dueTotal': money(dues.fold(0, (s, d) => s + d.status.billed)),
+    for (final (i, d) in dues.take(3).indexed) ...{
+      'dueName$i': d.card.numbered,
+      'dueWhen$i': d.status.dueDate.isBefore(today)
+          ? 'Overdue ${shortDate(d.status.dueDate)}'
+          : 'Due ${shortDate(d.status.dueDate)}',
+      'dueAmount$i': money(d.status.billed),
+      'dueSoon$i': d.status.dueDate.difference(today).inDays <= 3 ? '1' : '0',
+    },
     'balance': money(totalBalance(accounts, txns, upTo: today)),
     'spark': balanceSeries(accounts, txns, DateTime(today.year, today.month, today.day - 29), today).map((p) => p.$2).join(','),
     'month': '${monthNames[today.month - 1]} ${today.year}',
