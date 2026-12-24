@@ -1,0 +1,61 @@
+import 'models.dart';
+
+DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+DateTime dayInMonth(int year, int month, int day) {
+  final last = DateTime(year, month + 1, 0).day;
+  return DateTime(year, month, day > last ? last : day);
+}
+
+int balanceOf(Account a, Iterable<Txn> txns, {DateTime? upTo}) {
+  var total = a.opening;
+  for (final t in txns) {
+    if (upTo != null && dateOnly(t.date).isAfter(upTo)) continue;
+    if (t.accountId == a.id) total += t.kind == TxnKind.income ? t.amount : -t.amount;
+    if (t.kind == TxnKind.transfer && t.toAccountId == a.id) total += t.amount;
+  }
+  return total;
+}
+
+int totalBalance(Iterable<Account> accounts, Iterable<Txn> txns, {DateTime? upTo}) =>
+    accounts.fold(0, (s, a) => s + balanceOf(a, txns, upTo: upTo));
+
+Iterable<Txn> between(Iterable<Txn> txns, DateTime from, DateTime to) =>
+    txns.where((t) => !dateOnly(t.date).isBefore(from) && !dateOnly(t.date).isAfter(to));
+
+Iterable<Txn> inMonth(Iterable<Txn> txns, DateTime month) =>
+    txns.where((t) => t.date.year == month.year && t.date.month == month.month);
+
+int sumOf(Iterable<Txn> txns, TxnKind kind) => txns.where((t) => t.kind == kind).fold(0, (s, t) => s + t.amount);
+
+Map<String, int> byCategory(Iterable<Txn> txns, [TxnKind kind = TxnKind.expense]) {
+  final out = <String, int>{};
+  for (final t in txns.where((t) => t.kind == kind)) {
+    out[t.category] = (out[t.category] ?? 0) + t.amount;
+  }
+  final sorted = out.entries.toList()..sort((a, b) => b.value - a.value);
+  return Map.fromEntries(sorted);
+}
+
+class CardStatus {
+  const CardStatus(this.outstanding, this.billed, this.unbilled, this.statementDate, this.dueDate);
+  final int outstanding, billed, unbilled;
+  final DateTime statementDate, dueDate;
+}
+
+CardStatus cardStatus(Account card, Iterable<Txn> txns, DateTime today) {
+  var statement = dayInMonth(today.year, today.month, card.statementDay);
+  if (statement.isAfter(dateOnly(today))) statement = dayInMonth(today.year, today.month - 1, card.statementDay);
+  var due = dayInMonth(statement.year, statement.month, card.dueDay);
+  if (!due.isAfter(statement)) due = dayInMonth(statement.year, statement.month + 1, card.dueDay);
+  final outstanding = -balanceOf(card, txns);
+  final paidSince = txns
+      .where((t) => dateOnly(t.date).isAfter(statement))
+      .where((t) => (t.kind == TxnKind.transfer && t.toAccountId == card.id) || (t.kind == TxnKind.income && t.accountId == card.id))
+      .fold(0, (s, t) => s + t.amount);
+  final owedAtStatement = -balanceOf(card, txns, upTo: statement) - paidSince;
+  final billed = owedAtStatement > 0 ? owedAtStatement : 0;
+  return CardStatus(outstanding, billed, outstanding - billed, statement, due);
+}
+
+DateTime nextDue(Bill b) => dayInMonth(b.due.year, b.due.month + b.everyMonths, b.anchorDay);
