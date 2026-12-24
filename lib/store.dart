@@ -61,8 +61,18 @@ class Store extends ChangeNotifier {
           store.balanceAccounts = (j['accounts'] as List).cast<String>().toSet();
       }
     }
+    if (!rows.any((r) => r['kind'] == 'setting' && r['id'] == 'budgets')) await store.seedBudgets();
     if (store._accounts.isEmpty) await store.saveAccount(Account(name: 'Cash', type: AccountType.cash));
     return store;
+  }
+
+  Future<void> seedBudgets() async {
+    if (_budgets.isEmpty) {
+      for (final b in defaultBudgets()) {
+        await saveBudget(b);
+      }
+    }
+    await _put('setting', 'budgets', {});
   }
 
   List<Account> get accounts => _accounts.values.toList();

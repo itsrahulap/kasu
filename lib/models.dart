@@ -124,6 +124,23 @@ class Budget {
   }
 }
 
+List<Budget> defaultBudgets() {
+  Budget budget(int n, String name, int rupees, int icon, int color, Set<String> categories, {Period period = Period.month, DateTime? start, DateTime? end}) =>
+      Budget(id: 'kosh-b$n', name: name, limit: rupees * 100, icon: icon, color: color, period: period, start: start ?? DateTime(2026), end: end, categories: categories);
+  return [
+    budget(1, 'Total', 12500, 35, 17, {'Food & Drinks', 'Transport', 'Shopping', 'Housing', 'Bills', 'Vehicle', 'Leisure', 'Family', 'Other', 'Giving/Long time'}),
+    budget(2, 'Food', 4000, 57, 2, {'Food & Drinks/Restaurant', 'Food & Drinks/Daily Food', 'Food & Drinks/Delivery'}, start: DateTime(2025, 6)),
+    budget(3, 'Splits', 3000, 62, 34, {'Split'}, period: Period.year),
+    budget(4, 'Groceries', 500, 63, 27, {'Food & Drinks/Groceries'}),
+    budget(5, 'Bills', 800, 64, 35, {'Bills'}),
+    budget(6, 'Travel', 1700, 61, 17, {'Transport'}),
+    budget(7, 'Shopping', 2000, 16, 0, {'Shopping'}),
+    budget(8, 'Rent', 3500, 1, 24, {'Housing'}, start: DateTime(2024, 9)),
+    budget(9, 'Giving', 30000, 6, 16, {'Giving/Family', 'Giving/Friends', 'Giving/Monu', 'Giving/Splits', 'Giving/Long time', 'Giving/'}, period: Period.once, start: DateTime(2024, 6), end: DateTime(2030, 12, 31)),
+    budget(10, 'Home', 145000, 35, 19, {'Giving/Home'}, period: Period.once, start: DateTime(2026, 6), end: DateTime(2040, 7, 31)),
+  ];
+}
+
 class Category {
   const Category(this.name, this.iconIndex, this.colorIndex, [this.subs = const [], this.styles = const {}]);
   final String name;

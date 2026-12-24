@@ -54,6 +54,16 @@ void main() {
     expect(store.budgets.single.categories, {'Other'});
   });
 
+  test('default budgets are added once and only use existing categories', () async {
+    final store = Store();
+    await store.seedBudgets();
+    expect(store.budgets.length, 10);
+    final known = {for (final c in expenseCategories) ...[c.name, '${c.name}/', for (final s in c.subs) '${c.name}/$s']};
+    expect(store.budgets.expand((b) => b.categories).where((c) => !known.contains(c)), isEmpty);
+    await store.seedBudgets();
+    expect(store.budgets.length, 10);
+  });
+
   test('subcategory style falls back to the parent and survives json', () {
     const c = Category('Food', 0, 1, ['Tea', 'Meals'], {'Tea': [20, 9]});
     final back = Category.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, Object?>);

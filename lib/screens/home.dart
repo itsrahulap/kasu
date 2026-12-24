@@ -199,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
         };
     final shown = store.homeOrder.where((id) => !store.homeHidden.contains(id)).toList();
     final title = TabBarTitle('Home', action: IconButton(tooltip: 'Settings', onPressed: () => _open(const SettingsScreen()), icon: const Icon(Icons.settings_rounded)));
-    if (txns.isEmpty && store.budgets.isEmpty && store.accounts.every((a) => a.opening == 0)) {
+    if (txns.isEmpty && store.accounts.every((a) => a.opening == 0)) {
       const tall = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size.fromHeight(48)));
       return Column(children: [
         title,
