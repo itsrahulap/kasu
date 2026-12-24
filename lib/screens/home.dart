@@ -69,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return SectionCard(title: 'Total balance', children: [
       Text(money(values.isEmpty ? before : values.last), style: const TextStyle(fontSize: 30)),
       Row(children: [
-        Text(change > 0 ? '+${money(change)}' : money(change), style: TextStyle(color: change < 0 ? expenseColor : incomeColor)),
+        Text(change > 0 ? '+${money(change)}' : money(change), style: TextStyle(color: change < 0 ? expenseColor(context) : incomeColor(context))),
         const SizedBox(width: 8),
         Expanded(child: Text(rangeLabel, overflow: TextOverflow.ellipsis)),
         IconButton(tooltip: 'Previous period', onPressed: _period == _Period.all ? null : () => setState(() => _offset--), icon: const Icon(Icons.chevron_left)),
@@ -102,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-              Text(money(amount), maxLines: 1, style: TextStyle(color: amount < 0 ? expenseColor : null)),
+              Text(money(amount), maxLines: 1, style: TextStyle(color: amount < 0 ? expenseColor(context) : null)),
             ]),
           ),
         ]);
@@ -152,7 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
             borderRadius: BorderRadius.circular(12),
             onTap: () => _open(screen),
             child: Column(children: [
-              IconTile(icon, const Color(0xFF0B6B50), size: 42, round: true),
+              IconTile(icon, Theme.of(context).colorScheme.primary, size: 42, round: true),
               const SizedBox(height: 6),
               Text(label, style: const TextStyle(fontSize: 13)),
               FittedBox(child: Text(money(amount), style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant))),
@@ -164,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final budgets = store.budgets;
     final rows = <(String, IconData, Color, int, int)>[
       if (budgets.isNotEmpty)
-        ('Total', Icons.track_changes, const Color(0xFF6E8781), budgets.fold(0, (s, b) => s + budgetSpent(b, txns, today)), budgets.fold(0, (s, b) => s + b.limit)),
+        ('Total', Icons.track_changes, appColors[5], budgets.fold(0, (s, b) => s + budgetSpent(b, txns, today)), budgets.fold(0, (s, b) => s + b.limit)),
       for (final b in budgets) (b.name, appIcons[b.icon], appColors[b.color], budgetSpent(b, txns, today), b.limit),
     ];
 
@@ -184,11 +184,11 @@ class _HomeScreenState extends State<HomeScreen> {
           for (final (name, due, amount) in dues.take(2))
             ItemRow(
               icon: Icons.receipt_long_outlined,
-              color: const Color(0xFF2C7A64),
+              color: appColors[4],
               title: name,
               subtitle: dueNote(due),
               amount: money(amount),
-              amountColor: due.isBefore(today) ? expenseColor : null,
+              amountColor: due.isBefore(today) ? expenseColor(context) : null,
               onTap: () => _open(const BillsScreen()),
             ),
         ]),
@@ -202,7 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: Text('Spent ${money(expense)}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
-            Text(salary >= expense ? '${money(salary - expense)} left' : '${money(expense - salary)} over', style: TextStyle(fontSize: 12, color: salary >= expense ? incomeColor : expenseColor)),
+            Text(salary >= expense ? '${money(salary - expense)} left' : '${money(expense - salary)} over', style: TextStyle(fontSize: 12, color: salary >= expense ? incomeColor(context) : expenseColor(context))),
           ]),
         ],
       ]),
@@ -214,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(children: [
             Donut(
               parts: [for (final e in spent.entries) (e.value, categoryOf(e.key).color)],
-              center: const Text('Expense', style: TextStyle(fontSize: 13, color: expenseColor)),
+              center: Text('Expense', style: TextStyle(fontSize: 13, color: expenseColor(context))),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -226,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       IconTile(categoryOf(e.key).icon, categoryOf(e.key).color, size: 22, round: true),
                       const SizedBox(width: 8),
                       Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
-                      Text(money(e.value), style: const TextStyle(fontSize: 13, color: expenseColor)),
+                      Text(money(e.value), style: TextStyle(fontSize: 13, color: expenseColor(context))),
                     ]),
                   ),
               ]),
@@ -255,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 44,
             height: 44,
             child: Stack(alignment: Alignment.center, children: [
-              SizedBox.expand(child: CircularProgressIndicator(value: pct.clamp(0, 1).toDouble(), strokeWidth: 3.5, color: pct > 1 ? expenseColor : (pct > 0.9 ? warnColor : incomeColor))),
+              SizedBox.expand(child: CircularProgressIndicator(value: pct.clamp(0, 1).toDouble(), strokeWidth: 3.5, color: pct > 1 ? expenseColor(context) : (pct > 0.9 ? warnColor(context) : incomeColor(context)))),
               IconTile(icon, color, size: 32, round: true),
             ]),
           ),
@@ -268,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Text('${money(used)} of ${money(limit)}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ),
-        Text(money(limit - used), style: TextStyle(color: used > limit ? expenseColor : incomeColor)),
+        Text(money(limit - used), style: TextStyle(color: used > limit ? expenseColor(context) : incomeColor(context))),
       ]),
     );
   }

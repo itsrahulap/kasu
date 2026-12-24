@@ -6,15 +6,15 @@ import '../theme.dart';
 import '../widgets.dart';
 
 IconData accountIcon(AccountType type) => switch (type) {
-      AccountType.bank => Icons.account_balance,
-      AccountType.cash => Icons.payments_outlined,
-      AccountType.card => Icons.credit_card,
+      AccountType.bank => appIcons[15],
+      AccountType.cash => appIcons[16],
+      AccountType.card => appIcons[13],
     };
 
 Color accountColor(AccountType type) => switch (type) {
-      AccountType.bank => const Color(0xFF4E6E66),
-      AccountType.cash => const Color(0xFF3E9E78),
-      AccountType.card => const Color(0xFF1F9D78),
+      AccountType.bank => appColors[13],
+      AccountType.cash => appColors[4],
+      AccountType.card => appColors[10],
     };
 
 IconData iconOfAccount(Account a) => a.icon == null ? accountIcon(a.type) : appIcons[a.icon!];
@@ -37,7 +37,7 @@ class AccountsScreen extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             leading: IconTile(iconOfAccount(a), colorOfAccount(a), size: 44),
             title: Text(a.name),
-            subtitle: Text(money(balanceOf(a, txns)), style: TextStyle(color: balanceOf(a, txns) < 0 ? expenseColor : null)),
+            subtitle: Text(money(balanceOf(a, txns)), style: TextStyle(color: balanceOf(a, txns) < 0 ? expenseColor(context) : null)),
             onTap: () => edit(a),
           ),
       ]),
@@ -203,10 +203,10 @@ class _AccountFormState extends State<_AccountForm> {
           if (card) _field(_limit, 'Credit limit', check: (v) => (_signed(v) ?? -1) < 0 ? 'Enter an amount' : null, keyboard: decimal),
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: incomeColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: incomeColor(context).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
               Expanded(child: Text(card ? 'Available credit' : 'Available balance')),
-              Text(money(available), style: TextStyle(fontWeight: FontWeight.w600, color: available < 0 ? expenseColor : incomeColor)),
+              Text(money(available), style: TextStyle(fontWeight: FontWeight.w600, color: available < 0 ? expenseColor(context) : incomeColor(context))),
             ]),
           ),
           const Divider(height: 32),

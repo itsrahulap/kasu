@@ -23,7 +23,7 @@ class BudgetsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Budgets'), actions: [IconButton(tooltip: 'Create new budget', onPressed: edit, icon: const Icon(Icons.add))]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         if (budgets.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No budgets yet. Tap + to create one.', textAlign: TextAlign.center)),
-        if (budgets.isNotEmpty) _BudgetCard('Total', Icons.track_changes, const Color(0xFF6E8781), spent.fold(0, (s, v) => s + v), budgets.fold(0, (s, b) => s + b.limit)),
+        if (budgets.isNotEmpty) _BudgetCard('Total', Icons.track_changes, appColors[5], spent.fold(0, (s, v) => s + v), budgets.fold(0, (s, b) => s + b.limit)),
         for (var i = 0; i < budgets.length; i++)
           _BudgetCard(budgets[i].name, appIcons[budgets[i].icon], appColors[budgets[i].color], spent[i], budgets[i].limit, onTap: () => edit(budgets[i])),
       ]),
@@ -42,7 +42,7 @@ class _BudgetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final left = limit - spent;
-    final tone = left < 0 ? expenseColor : incomeColor;
+    final tone = left < 0 ? expenseColor(context) : incomeColor(context);
     final used = limit == 0 ? 0.0 : spent / limit;
     final muted = TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant);
     return Card(
@@ -211,7 +211,7 @@ class _BudgetFormState extends State<_BudgetForm> {
             _heading('Budget categories', 'All expenses', _categories.isEmpty),
             for (final c in expenseCategories) ...[
               _check(_categories, c.name, c.name, c.icon, c.color, round: true),
-              for (final s in c.subs) _check(_categories, '${c.name}/$s', s, c.icon, c.color, child: true, round: true),
+              for (final s in c.subs) _check(_categories, '${c.name}/$s', s, c.iconFor(s), c.colorFor(s), child: true, round: true),
             ],
           ]),
         ),

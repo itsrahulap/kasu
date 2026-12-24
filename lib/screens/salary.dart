@@ -22,7 +22,6 @@ class SalaryScreen extends StatelessWidget {
     final next = last == null ? null : dayInMonth(last.date.year, last.date.month + 1, last.date.day);
     final months = [for (var i = 5; i >= 0; i--) DateTime(now.year, now.month - i)];
     final totals = [for (final m in months) sumOf(inMonth(salaries, m), TxnKind.income)];
-    final peak = totals.fold(0, (a, b) => b > a ? b : a);
 
     void add() => showAddTxn(context,
         kind: TxnKind.income, salary: true, category: 'Salary', accountId: last?.accountId, amount: last?.amount);
@@ -31,7 +30,7 @@ class SalaryScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Salary'), actions: [IconButton(tooltip: 'Add salary', onPressed: add, icon: const Icon(Icons.add))]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         SectionCard(title: '${monthNames[now.month - 1]} salary', children: [
-          Text(money(received), style: const TextStyle(fontSize: 30, color: incomeColor)),
+          Text(money(received), style: TextStyle(fontSize: 30, color: incomeColor(context))),
           if (last != null) Text('Last credited ${shortDate(last.date)} · next on ${shortDate(next!)}', style: muted),
           const SizedBox(height: 12),
           if (received > 0) ...[
@@ -40,34 +39,17 @@ class SalaryScreen extends StatelessWidget {
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text('Spent ${money(spent)}', style: muted),
               Text(spent > received ? '${money(spent - received)} over' : '${money(received - spent)} left',
-                  style: TextStyle(fontSize: 12, color: spent > received ? expenseColor : incomeColor)),
+                  style: TextStyle(fontSize: 12, color: spent > received ? expenseColor(context) : incomeColor(context))),
             ]),
           ] else
             FilledButton(onPressed: add, child: const Text('Add salary')),
         ]),
         const SizedBox(height: 8),
         SectionCard(title: 'Last 6 months', children: [
-          SizedBox(
-            height: 150,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              for (var i = 0; i < months.length; i++)
-                Expanded(
-                  child: Semantics(
-                    label: '${monthLabel(months[i])} ${money(totals[i])}',
-                    excludeSemantics: true,
-                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      if (totals[i] > 0) Text('${(totals[i] / 100000).round()}k', style: muted),
-                      Container(
-                        width: 28,
-                        height: peak == 0 ? 2 : 2 + 100 * totals[i] / peak,
-                        decoration: BoxDecoration(color: i == 5 ? scheme.primary : scheme.secondaryContainer, borderRadius: BorderRadius.circular(6)),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(monthNames[months[i].month - 1].substring(0, 3), style: muted),
-                    ]),
-                  ),
-                ),
-            ]),
+          Semantics(
+            label: [for (var i = 0; i < months.length; i++) '${monthLabel(months[i])} ${money(totals[i])}'].join(', '),
+            excludeSemantics: true,
+            child: TrendChart(series: [(totals, incomeColor(context))], labels: [for (final m in months) monthNames[m.month - 1].substring(0, 3)], height: 150),
           ),
         ]),
         const SizedBox(height: 8),
@@ -80,7 +62,7 @@ class SalaryScreen extends StatelessWidget {
               title: monthLabel(t.date),
               subtitle: [shortDate(t.date), store.account(t.accountId)?.name, if (t.note.isNotEmpty) t.note].nonNulls.join(' · '),
               amount: money(t.amount),
-              amountColor: incomeColor,
+              amountColor: incomeColor(context),
               onTap: () => showAddTxn(context, edit: t),
             ),
         ]),

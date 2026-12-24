@@ -17,16 +17,16 @@ class AnalyticsScreen extends StatefulWidget {
 }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
-  var _month = DateTime.now();
-  var _yearly = true;
+  var _anchor = DateTime.now();
+  var _span = Span.year;
   var _group = _Group.month;
   final _lines = {_Line.income, _Line.expenses};
 
   @override
   Widget build(BuildContext context) {
-    final start = periodStart(_month, _yearly);
-    final end = periodEnd(_month, _yearly);
-    final txns = between(StoreScope.of(context).txns, start, end).toList();
+    final all = StoreScope.of(context).txns;
+    final (start, end) = periodRange(_anchor, _span, all);
+    final txns = between(all, start, end).toList();
     final income = sumOf(txns, TxnKind.income);
     final expense = sumOf(txns, TxnKind.expense);
 
@@ -56,18 +56,20 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final elapsed = DateTime.utc(last.year, last.month, last.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays + 1;
     final days = elapsed < 1 ? 1 : elapsed;
 
-    final subtitle = periodLabel(_month, _yearly);
+    final subtitle = periodLabel(_anchor, _span);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 24), children: [
       const ScreenTitle('Analytics'),
       PeriodBar(
-        month: _month,
-        yearly: _yearly,
-        onChanged: (m) => setState(() => _month = m),
-        onYearly: (y) => setState(() {
-          _yearly = y;
-          _group = y ? _Group.month : _Group.day;
+        anchor: _anchor,
+        span: _span,
+        onChanged: (d) => setState(() => _anchor = d),
+        onSpan: (s) => setState(() {
+          _span = s;
+          _anchor = DateTime.now();
+          final (from, to) = periodRange(_anchor, s, all);
+          _group = to.difference(from).inDays > 90 ? _Group.month : _Group.day;
         }),
       ),
       const SizedBox(height: 8),
@@ -75,8 +77,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         height: 240,
         labels: labels,
         series: [
-          if (_lines.contains(_Line.income)) ([for (final v in values) v.$1], incomeColor),
-          if (_lines.contains(_Line.expenses)) ([for (final v in values) v.$2], expenseColor),
+          if (_lines.contains(_Line.income)) ([for (final v in values) v.$1], incomeColor(context)),
+          if (_lines.contains(_Line.expenses)) ([for (final v in values) v.$2], expenseColor(context)),
           if (_lines.contains(_Line.total)) ([for (final v in values) v.$1 - v.$2], Theme.of(context).colorScheme.primary),
         ],
       ),
@@ -126,8 +128,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Row(children: [
               Expanded(child: Text(name, style: TextStyle(color: muted))),
-              Text(money((income / days * length / 100).round() * 100), style: const TextStyle(color: incomeColor)),
-              SizedBox(width: 100, child: Text(money((expense / days * length / 100).round() * 100), textAlign: TextAlign.right, style: const TextStyle(color: expenseColor))),
+              Text(money((income / days * length / 100).round() * 100), style: TextStyle(color: incomeColor(context))),
+              SizedBox(width: 100, child: Text(money((expense / days * length / 100).round() * 100), textAlign: TextAlign.right, style: TextStyle(color: expenseColor(context)))),
             ]),
           ),
       ]),

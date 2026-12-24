@@ -9,7 +9,7 @@ import 'accounts.dart';
 import 'add_txn.dart';
 import 'cash.dart';
 
-const _cardColors = [Color(0xFF1F9D78), Color(0xFF4E6E66)];
+final _cardColors = [appColors[10], appColors[13]];
 
 void _openAccounts(BuildContext context) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountsScreen()));
 
@@ -58,7 +58,7 @@ class CardsScreen extends StatelessWidget {
         else
           SectionCard(children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              _figure(context, 'Outstanding', money(outstanding), color: expenseColor),
+              _figure(context, 'Outstanding', money(outstanding), color: expenseColor(context)),
               _figure(context, 'Limit available', money(limit - outstanding), end: true),
             ]),
           ]),
@@ -73,7 +73,7 @@ class CardsScreen extends StatelessWidget {
                 title: cards[i].name,
                 subtitle: cards[i].last4.isEmpty ? null : '•••• ${cards[i].last4}',
                 amount: money(statuses[i].outstanding),
-                amountColor: expenseColor,
+                amountColor: expenseColor(context),
                 extra: 'of ${money(cards[i].limit)}',
               ),
               _usage(statuses[i].outstanding, cards[i].limit, _cardColors[i % 2]),
@@ -122,7 +122,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       appBar: AppBar(title: Text(card.name), actions: [IconButton(tooltip: 'Edit card', onPressed: () => _openAccounts(context), icon: const Icon(Icons.edit_outlined))]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         SectionCard(title: 'Outstanding', children: [
-          Text(money(status.outstanding), style: const TextStyle(fontSize: 30, color: expenseColor)),
+          Text(money(status.outstanding), style: TextStyle(fontSize: 30, color: expenseColor(context))),
           Text('${money(card.limit - status.outstanding)} available', style: muted),
           const SizedBox(height: 8),
           _usage(status.outstanding, card.limit, _cardColors.first),

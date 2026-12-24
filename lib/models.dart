@@ -56,17 +56,19 @@ class Bill {
 }
 
 const appColors = [
-  Color(0xFF0B6B50), Color(0xFF1F9D78), Color(0xFF3FB68E), Color(0xFF5FA892), Color(0xFF2C7A64), Color(0xFF6E8781), Color(0xFF4E6E66), Color(0xFF3E9E78),
-  Color(0xFFEF4444), Color(0xFFEC4899), Color(0xFF6366F1), Color(0xFF06B6D4), Color(0xFFF97316), Color(0xFF8B5CF6), Color(0xFF64748B),
+  Color(0xFF6366F1), Color(0xFFEF4444), Color(0xFFEC4899), Color(0xFF0EA5E9), Color(0xFF22C55E), Color(0xFF66768E), Color(0xFF10B981), Color(0xFFF43F5E), Color(0xFFE32750), Color(0xFFF59E0B), Color(0xFF8B5CF6), Color(0xFFF97316), Color(0xFFD946EF), Color(0xFF3B82F6), Color(0xFF06B6D4), Color(0xFF14B8A6),
 ];
 
 const appIcons = [
-  Icons.restaurant, Icons.home_outlined, Icons.shopping_bag_outlined, Icons.directions_car_outlined, Icons.receipt_long_outlined, Icons.category_outlined,
-  Icons.family_restroom, Icons.volunteer_activism_outlined, Icons.movie_outlined, Icons.two_wheeler, Icons.savings_outlined, Icons.call_split,
-  Icons.work_outline, Icons.credit_score, Icons.card_giftcard, Icons.account_balance, Icons.payments_outlined, Icons.credit_card,
-  Icons.account_balance_wallet_outlined, Icons.local_grocery_store_outlined, Icons.local_cafe_outlined, Icons.flight_outlined, Icons.directions_bus_outlined,
-  Icons.local_hospital_outlined, Icons.school_outlined, Icons.pets, Icons.child_friendly_outlined, Icons.fitness_center, Icons.phone_android, Icons.wifi,
-  Icons.bolt, Icons.water_drop_outlined, Icons.checkroom, Icons.devices_other, Icons.build_outlined, Icons.track_changes,
+  IconData(0xe000, fontFamily: 'Kanakku'), IconData(0xe001, fontFamily: 'Kanakku'), IconData(0xe002, fontFamily: 'Kanakku'), IconData(0xe003, fontFamily: 'Kanakku'),
+  IconData(0xe004, fontFamily: 'Kanakku'), IconData(0xe005, fontFamily: 'Kanakku'), IconData(0xe006, fontFamily: 'Kanakku'), IconData(0xe007, fontFamily: 'Kanakku'),
+  IconData(0xe008, fontFamily: 'Kanakku'), IconData(0xe009, fontFamily: 'Kanakku'), IconData(0xe00a, fontFamily: 'Kanakku'), IconData(0xe00b, fontFamily: 'Kanakku'),
+  IconData(0xe00c, fontFamily: 'Kanakku'), IconData(0xe00d, fontFamily: 'Kanakku'), IconData(0xe00e, fontFamily: 'Kanakku'), IconData(0xe00f, fontFamily: 'Kanakku'),
+  IconData(0xe010, fontFamily: 'Kanakku'), IconData(0xe011, fontFamily: 'Kanakku'), IconData(0xe012, fontFamily: 'Kanakku'), IconData(0xe013, fontFamily: 'Kanakku'),
+  IconData(0xe014, fontFamily: 'Kanakku'), IconData(0xe015, fontFamily: 'Kanakku'), IconData(0xe016, fontFamily: 'Kanakku'), IconData(0xe017, fontFamily: 'Kanakku'),
+  IconData(0xe018, fontFamily: 'Kanakku'), IconData(0xe019, fontFamily: 'Kanakku'), IconData(0xe01a, fontFamily: 'Kanakku'), IconData(0xe01b, fontFamily: 'Kanakku'),
+  IconData(0xe01c, fontFamily: 'Kanakku'), IconData(0xe01d, fontFamily: 'Kanakku'), IconData(0xe01e, fontFamily: 'Kanakku'), IconData(0xe01f, fontFamily: 'Kanakku'),
+  IconData(0xe020, fontFamily: 'Kanakku'), IconData(0xe021, fontFamily: 'Kanakku'), IconData(0xe022, fontFamily: 'Kanakku'), IconData(0xe023, fontFamily: 'Kanakku'),
 ];
 
 enum Period { day, week, month, year, once }
@@ -97,39 +99,46 @@ class Budget {
 }
 
 class Category {
-  const Category(this.name, this.iconIndex, this.colorIndex, [this.subs = const []]);
+  const Category(this.name, this.iconIndex, this.colorIndex, [this.subs = const [], this.styles = const {}]);
   final String name;
   final int iconIndex, colorIndex;
   final List<String> subs;
+  final Map<String, List<int>> styles;
   IconData get icon => appIcons[iconIndex];
   Color get color => appColors[colorIndex];
+  int subIcon(String sub) => styles[sub]?[0] ?? iconIndex;
+  int subColor(String sub) => styles[sub]?[1] ?? colorIndex;
+  IconData iconFor(String sub) => appIcons[subIcon(sub)];
+  Color colorFor(String sub) => appColors[subColor(sub)];
 
-  Category copyWith({String? name, int? iconIndex, int? colorIndex, List<String>? subs}) =>
-      Category(name ?? this.name, iconIndex ?? this.iconIndex, colorIndex ?? this.colorIndex, subs ?? this.subs);
+  Category copyWith({String? name, int? iconIndex, int? colorIndex, List<String>? subs, Map<String, List<int>>? styles}) =>
+      Category(name ?? this.name, iconIndex ?? this.iconIndex, colorIndex ?? this.colorIndex, subs ?? this.subs, styles ?? this.styles);
 
-  Map<String, Object?> toJson() => {'name': name, 'icon': iconIndex, 'color': colorIndex, 'subs': subs};
-  factory Category.fromJson(Map<String, Object?> j) => Category(j['name'] as String, j['icon'] as int, j['color'] as int, (j['subs'] as List).cast<String>());
+  Map<String, Object?> toJson() => {'name': name, 'icon': iconIndex, 'color': colorIndex, 'subs': subs, 'styles': styles};
+  factory Category.fromJson(Map<String, Object?> j) => Category(j['name'] as String, j['icon'] as int, j['color'] as int, (j['subs'] as List).cast<String>(), {
+        for (final e in ((j['styles'] as Map?) ?? const {}).entries) e.key as String: (e.value as List).cast<int>(),
+      });
 }
 
 const defaultExpenseCategories = [
   Category('Food & Drinks', 0, 1, ['Daily Food', 'Groceries', 'Delivery', 'Restaurant', 'Snacks']),
   Category('Housing', 1, 0, ['Rent', 'Maintenance']),
   Category('Shopping', 2, 2, ['Online', 'Clothes', 'Electronics']),
-  Category('Transport', 3, 3, ['Fuel', 'Auto', 'Taxi', 'Public', 'Long Distance']),
+  Category('Transport', 22, 3, ['Fuel', 'Auto', 'Taxi', 'Public', 'Long Distance']),
   Category('Bills', 4, 4, ['Electricity', 'Internet', 'Recharge', 'Water', 'Healthcare', 'Subscriptions']),
   Category('Family', 6, 7),
-  Category('Giving', 7, 1, ['Home', 'Family', 'Friends']),
-  Category('Leisure', 8, 2, ['Entertainment', 'Hobbies', 'Vacations']),
-  Category('Vehicle', 9, 3, ['Fuel']),
-  Category('Savings', 10, 0),
-  Category('Split', 11, 4),
+  Category('Giving', 7, 8, ['Home', 'Family', 'Friends']),
+  Category('Leisure', 8, 9, ['Entertainment', 'Hobbies', 'Vacations']),
+  Category('Vehicle', 3, 10, ['Fuel']),
+  Category('Savings', 10, 11),
+  Category('Split', 11, 12),
   Category('Other', 5, 5),
 ];
 
 const defaultIncomeCategories = [
-  Category('Salary', 12, 0),
-  Category('Credit Card', 13, 1, ['Ruppey', 'EMI']),
-  Category('Gifts', 14, 2),
+  Category('Salary', 12, 6),
+  Category('Credit Card', 13, 10, ['Ruppey', 'EMI']),
+  Category('Gifts', 14, 7),
   Category('Other', 5, 5),
 ];
 

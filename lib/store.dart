@@ -140,7 +140,9 @@ class Store extends ChangeNotifier {
   Future<void> renameSub(TxnKind kind, int index, String from, String to) async {
     final list = categoriesOf(kind);
     final name = list[index].name;
-    list[index] = list[index].copyWith(subs: [for (final s in list[index].subs) s == from ? to : s]);
+    list[index] = list[index].copyWith(
+        subs: [for (final s in list[index].subs) s == from ? to : s],
+        styles: {for (final e in list[index].styles.entries) e.key == from ? to : e.key: e.value});
     await _recategorize(kind, (category, sub) => category == name && sub == from ? (category, to) : (category, sub));
     await _saveCategories();
   }

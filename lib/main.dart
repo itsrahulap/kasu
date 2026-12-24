@@ -45,7 +45,7 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: SafeArea(child: IndexedStack(index: _tab, children: const [HomeScreen(), CategoriesScreen(), AnalyticsScreen(), TransactionsScreen()])),
-        floatingActionButton: _tab == 2 ? null : FloatingActionButton(tooltip: 'Add transaction', onPressed: () => showAddTxn(context), child: const Icon(Icons.add)),
+        floatingActionButton: _tab != 3 ? null : FloatingActionButton(tooltip: 'Add transaction', onPressed: () => showAddTxn(context), child: const Icon(Icons.add)),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),

@@ -14,12 +14,12 @@ Widget accountTxnRow(BuildContext context, Store store, Txn t, Account view) {
   final category = categoryOf(t.category);
   final other = store.account(incoming ? t.accountId : t.toAccountId)?.name;
   return ItemRow(
-    icon: transfer ? Icons.swap_horiz : category.icon,
-    color: transfer ? const Color(0xFF6E8781) : category.color,
+    icon: transfer ? Icons.swap_horiz : category.iconFor(t.sub),
+    color: transfer ? appColors[5] : category.colorFor(t.sub),
     title: t.note.isNotEmpty ? t.note : (transfer ? 'Transfer' : [t.category, if (t.sub.isNotEmpty) t.sub].join(' • ')),
     subtitle: [shortDate(t.date), if (transfer && other != null) '${incoming ? 'from' : 'to'} $other'].join(' · '),
     amount: '${incoming ? '+' : '−'}${money(t.amount)}',
-    amountColor: incoming ? incomeColor : expenseColor,
+    amountColor: incoming ? incomeColor(context) : expenseColor(context),
     onTap: () => showAddTxn(context, edit: t),
   );
 }

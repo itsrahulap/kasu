@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hisab/ledger.dart';
 import 'package:hisab/models.dart';
@@ -35,5 +37,11 @@ void main() {
     expect((store.txns.single.category, store.txns.single.sub), ('Food', 'Market'));
     expect(store.budgets.single.categories, {'Food/Market'});
     expect(store.categoryUsed(TxnKind.expense, 'Food'), true);
+  });
+
+  test('subcategory style falls back to the parent and survives json', () {
+    const c = Category('Food', 0, 1, ['Tea', 'Meals'], {'Tea': [20, 9]});
+    final back = Category.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, Object?>);
+    expect([back.subIcon('Tea'), back.subColor('Tea'), back.subIcon('Meals'), back.subColor('Meals')], [20, 9, 0, 1]);
   });
 }

@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'add_txn.dart';
 
-const _billColor = Color(0xFF2C7A64);
+final _billColor = appColors[4];
 const _repeats = {0: 'Once', 1: 'Monthly', 3: 'Quarterly', 12: 'Yearly'};
 
 void _edit(BuildContext context, [Bill? bill, bool subscription = false]) =>
@@ -137,7 +137,7 @@ class _BillsScreenState extends State<BillsScreen> {
           title: i.name,
           subtitle: late ? 'Was due ${shortDate(i.due)}' : '${shortDate(i.due)} · ${i.note}',
           amount: money(i.amount),
-          amountColor: late ? expenseColor : null,
+          amountColor: late ? expenseColor(context) : null,
           extra: late ? 'Mark paid' : null,
           onTap: i.onTap,
         );

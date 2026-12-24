@@ -224,7 +224,7 @@ class _AddSheetState extends State<_AddSheet> {
         col([k('9'), k('6'), k('3'), k('.')]),
         col([
           _key(const Icon(Icons.backspace_outlined), 'Backspace', () => _press('back')),
-          widget.edit == null ? const Spacer() : _key(const Icon(Icons.delete_forever, color: expenseColor), 'Delete transaction', _delete),
+          widget.edit == null ? const Spacer() : _key(Icon(Icons.delete_forever, color: expenseColor(context)), 'Delete transaction', _delete),
           _key(Icon(Icons.check, size: 30, color: theme.colorScheme.onPrimary), 'Save', () => _save(accounts), flex: 2, color: theme.colorScheme.primary),
         ]),
       ]),
@@ -246,7 +246,7 @@ class _AddSheetState extends State<_AddSheet> {
     final category = categories.firstWhere((c) => c.name == _category);
     final value = evalExpr(_expr);
     final isSum = RegExp(r'[+\-×÷]').hasMatch(_expr);
-    final color = switch (_kind) { TxnKind.income => incomeColor, TxnKind.expense => expenseColor, TxnKind.transfer => Theme.of(context).colorScheme.onSurface };
+    final color = switch (_kind) { TxnKind.income => incomeColor(context), TxnKind.expense => expenseColor(context), TxnKind.transfer => Theme.of(context).colorScheme.onSurface };
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -315,9 +315,9 @@ class _AddSheetState extends State<_AddSheet> {
                           _sub = '';
                         })),
                 ]),
-                if (category.subs.isNotEmpty) _chips([for (final s in category.subs) _chip(s, category.icon, category.color, s == _sub, () => setState(() => _sub = s == _sub ? '' : s))]),
+                if (category.subs.isNotEmpty) _chips([for (final s in category.subs) _chip(s, category.iconFor(s), category.colorFor(s), s == _sub, () => setState(() => _sub = s == _sub ? '' : s))]),
               ],
-              if (_error != null) Semantics(liveRegion: true, child: Text(_error!, style: const TextStyle(color: expenseColor))),
+              if (_error != null) Semantics(liveRegion: true, child: Text(_error!, style: TextStyle(color: expenseColor(context)))),
             ]),
           ),
         ),

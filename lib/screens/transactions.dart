@@ -58,9 +58,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         IconButton(tooltip: 'Next month', onPressed: () => _step(1), icon: const Icon(Icons.chevron_right)),
       ]),
       Row(children: [
-        total(money(income), incomeColor),
-        total(money(expense), expenseColor),
-        total('∑ ${_signed(income - expense)}', income >= expense ? incomeColor : expenseColor),
+        total(money(income), incomeColor(context)),
+        total(money(expense), expenseColor(context)),
+        total('∑ ${_signed(income - expense)}', income >= expense ? incomeColor(context) : expenseColor(context)),
       ]),
       Expanded(
         child: list.isEmpty
@@ -87,7 +87,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               Text(monthLabel(day), style: const TextStyle(fontSize: 12)),
             ]),
           ),
-          Text('∑ ${_signed(net)}', style: TextStyle(fontSize: 12, color: net < 0 ? expenseColor : incomeColor)),
+          Text('∑ ${_signed(net)}', style: TextStyle(fontSize: 12, color: net < 0 ? expenseColor(context) : incomeColor(context))),
         ]),
       );
 
@@ -104,7 +104,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(children: [
-          IconTile(transfer ? Icons.swap_horiz : category.icon, transfer ? const Color(0xFF6E8781) : category.color),
+          IconTile(transfer ? Icons.swap_horiz : category.iconFor(t.sub), transfer ? appColors[5] : category.colorFor(t.sub)),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -118,7 +118,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           ),
           const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(money(t.amount), style: TextStyle(color: transfer ? muted : (t.kind == TxnKind.income ? incomeColor : expenseColor))),
+            Text(money(t.amount), style: TextStyle(color: transfer ? muted : (t.kind == TxnKind.income ? incomeColor(context) : expenseColor(context)))),
             Text(clock(t.date), style: TextStyle(fontSize: 11, color: muted)),
           ]),
         ]),

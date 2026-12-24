@@ -148,8 +148,8 @@ class CashFlowCard extends StatelessWidget {
           ]),
         );
     return SectionCard(title: 'Cash flow', subtitle: subtitle, children: [
-      line(Icons.arrow_upward, incomeColor, 'Income', income),
-      line(Icons.arrow_downward, expenseColor, 'Expenses', expense),
+      line(Icons.arrow_upward, incomeColor(context), 'Income', income),
+      line(Icons.arrow_downward, expenseColor(context), 'Expenses', expense),
       const Divider(),
       Row(children: [const Expanded(child: Text('Total:')), Text(money(income - expense), style: const TextStyle(fontWeight: FontWeight.w600))]),
     ]);
