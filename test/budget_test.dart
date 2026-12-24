@@ -1,0 +1,39 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hisab/ledger.dart';
+import 'package:hisab/models.dart';
+import 'package:hisab/store.dart';
+
+Txn spend(String account, String category, String sub, int amount, DateTime date) =>
+    Txn(kind: TxnKind.expense, amount: amount, date: date, accountId: account, category: category, sub: sub);
+
+void main() {
+  test('budget window follows period, interval and start day', () {
+    Budget b(Period p, int every, DateTime start) => Budget(name: 'b', limit: 1, period: p, every: every, start: start);
+    expect(budgetWindow(b(Period.month, 1, DateTime(2026, 1, 31)), DateTime(2026, 3, 1)), (from: DateTime(2026, 2, 28), to: DateTime(2026, 3, 30)));
+    expect(budgetWindow(b(Period.week, 2, DateTime(2026, 12, 1)), DateTime(2026, 12, 23)), (from: DateTime(2026, 12, 15), to: DateTime(2026, 12, 28)));
+    expect(budgetWindow(b(Period.year, 1, DateTime(2024, 4, 1)), DateTime(2026, 3, 31)), (from: DateTime(2025, 4, 1), to: DateTime(2026, 3, 31)));
+  });
+
+  test('budget counts only its accounts and categories', () {
+    final day = DateTime(2026, 12, 10);
+    final txns = [spend('a', 'Food & Drinks', 'Groceries', 100, day), spend('a', 'Food & Drinks', 'Delivery', 20, day), spend('b', 'Housing', '', 3, day)];
+    int spent(Set<String> accounts, Set<String> categories) =>
+        budgetSpent(Budget(name: 'b', limit: 1, start: DateTime(2026, 12), accounts: accounts, categories: categories), txns, day);
+    expect(spent({}, {}), 123);
+    expect(spent({'b'}, {}), 3);
+    expect(spent({}, {'Food & Drinks/Groceries'}), 100);
+    expect(spent({}, {'Food & Drinks', 'Housing'}), 123);
+  });
+
+  test('renaming a category moves its transactions and budgets', () async {
+    final store = Store();
+    await store.saveTxn(spend('a', 'Food & Drinks', 'Groceries', 100, DateTime(2026, 12, 10)));
+    await store.saveBudget(Budget(id: 'x', name: 'x', limit: 1, categories: {'Food & Drinks/Groceries'}));
+    final food = expenseCategories.first;
+    await store.saveCategory(TxnKind.expense, 0, food.copyWith(name: 'Food'));
+    await store.renameSub(TxnKind.expense, 0, 'Groceries', 'Market');
+    expect((store.txns.single.category, store.txns.single.sub), ('Food', 'Market'));
+    expect(store.budgets.single.categories, {'Food/Market'});
+    expect(store.categoryUsed(TxnKind.expense, 'Food'), true);
+  });
+}

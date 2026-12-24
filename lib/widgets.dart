@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'models.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -271,4 +272,83 @@ class _TrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TrendPainter old) => true;
+}
+
+class NameWithIcon extends StatelessWidget {
+  const NameWithIcon({super.key, required this.controller, required this.icon, required this.color, required this.onIcon, this.enabled = true});
+  final TextEditingController controller;
+  final int icon, color;
+  final bool enabled;
+  final void Function(int icon, int color) onIcon;
+
+  @override
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: TextFormField(
+            controller: controller,
+            enabled: enabled,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder()),
+            validator: (v) => (v ?? '').trim().isEmpty ? 'Enter a name' : null,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Semantics(
+          button: true,
+          label: 'Change icon and colour',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => _IconPicker(icon, color, onIcon)),
+            child: IconTile(appIcons[icon], appColors[color], size: 56),
+          ),
+        ),
+      ]);
+}
+
+class _IconPicker extends StatefulWidget {
+  const _IconPicker(this.icon, this.color, this.onPick);
+  final int icon, color;
+  final void Function(int icon, int color) onPick;
+  @override
+  State<_IconPicker> createState() => _IconPickerState();
+}
+
+class _IconPickerState extends State<_IconPicker> {
+  late var _icon = widget.icon;
+  late var _color = widget.color;
+
+  void _pick({int? icon, int? color}) {
+    setState(() {
+      _icon = icon ?? _icon;
+      _color = color ?? _color;
+    });
+    widget.onPick(_icon, _color);
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: SizedBox(
+          height: 420,
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < appColors.length; i++)
+                IconButton(
+                  tooltip: 'Colour ${i + 1}',
+                  onPressed: () => _pick(color: i),
+                  icon: CircleAvatar(radius: 16, backgroundColor: appColors[i], child: i == _color ? const Icon(Icons.check, size: 18, color: Colors.white) : null),
+                ),
+            ]),
+            const Divider(),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < appIcons.length; i++)
+                IconButton(
+                  tooltip: 'Icon ${i + 1}',
+                  isSelected: i == _icon,
+                  onPressed: () => _pick(icon: i),
+                  icon: IconTile(appIcons[i], i == _icon ? appColors[_color] : Theme.of(context).colorScheme.outline, size: 40),
+                ),
+            ]),
+          ]),
+        ),
+      );
 }

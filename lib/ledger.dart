@@ -59,3 +59,30 @@ CardStatus cardStatus(Account card, Iterable<Txn> txns, DateTime today) {
 }
 
 DateTime nextDue(Bill b) => dayInMonth(b.due.year, b.due.month + b.everyMonths, b.anchorDay);
+
+({DateTime from, DateTime to}) budgetWindow(Budget b, DateTime today) {
+  final start = dateOnly(b.start), now = dateOnly(today);
+  if (b.period == Period.once) return (from: start, to: DateTime(9999));
+  if (b.period == Period.day || b.period == Period.week) {
+    final length = b.every * (b.period == Period.week ? 7 : 1);
+    final passed = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+    final skip = passed < 0 ? 0 : passed ~/ length * length;
+    return (from: DateTime(start.year, start.month, start.day + skip), to: DateTime(start.year, start.month, start.day + skip + length - 1));
+  }
+  final length = b.every * (b.period == Period.year ? 12 : 1);
+  DateTime at(int k) => dayInMonth(start.year, start.month + k * length, start.day);
+  var k = ((now.year - start.year) * 12 + now.month - start.month) ~/ length;
+  if (k > 0 && at(k).isAfter(now)) k--;
+  if (k < 0) k = 0;
+  final next = at(k + 1);
+  return (from: at(k), to: DateTime(next.year, next.month, next.day - 1));
+}
+
+int budgetSpent(Budget b, Iterable<Txn> txns, DateTime today) {
+  final window = budgetWindow(b, today);
+  return sumOf(
+      between(txns, window.from, window.to).where((t) =>
+          (b.accounts.isEmpty || b.accounts.contains(t.accountId)) &&
+          (b.categories.isEmpty || b.categories.contains(t.category) || b.categories.contains('${t.category}/${t.sub}'))),
+      TxnKind.expense);
+}

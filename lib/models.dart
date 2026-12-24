@@ -11,15 +11,16 @@ String _day(DateTime d) => d.toIso8601String();
 DateTime _date(Object? s) => DateTime.parse(s as String);
 
 class Account {
-  Account({String? id, required this.name, required this.type, this.opening = 0, this.limit = 0, this.statementDay = 1, this.dueDay = 1, this.last4 = ''}) : id = id ?? newId();
+  Account({String? id, required this.name, required this.type, this.opening = 0, this.limit = 0, this.statementDay = 1, this.dueDay = 1, this.last4 = '', this.icon, this.color}) : id = id ?? newId();
   final String id, name, last4;
   final AccountType type;
   final int opening, limit, statementDay, dueDay;
+  final int? icon, color;
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name, 'type': type.name, 'opening': opening, 'limit': limit, 'statementDay': statementDay, 'dueDay': dueDay, 'last4': last4};
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'type': type.name, 'opening': opening, 'limit': limit, 'statementDay': statementDay, 'dueDay': dueDay, 'last4': last4, 'icon': icon, 'color': color};
   factory Account.fromJson(Map<String, Object?> j) => Account(
       id: j['id'] as String, name: j['name'] as String, type: AccountType.values.byName(j['type'] as String),
-      opening: j['opening'] as int, limit: j['limit'] as int, statementDay: j['statementDay'] as int, dueDay: j['dueDay'] as int, last4: j['last4'] as String);
+      opening: j['opening'] as int, limit: j['limit'] as int, statementDay: j['statementDay'] as int, dueDay: j['dueDay'] as int, last4: j['last4'] as String, icon: j['icon'] as int?, color: j['color'] as int?);
 }
 
 class Txn {
@@ -54,44 +55,86 @@ class Bill {
       paidOn: j['paidOn'] == null ? null : _date(j['paidOn']));
 }
 
-class Budget {
-  Budget({required this.category, required this.limit});
-  final String category;
-  final int limit;
-  String get id => category;
+const appColors = [
+  Color(0xFF0B6B50), Color(0xFF1F9D78), Color(0xFF3FB68E), Color(0xFF5FA892), Color(0xFF2C7A64), Color(0xFF6E8781), Color(0xFF4E6E66), Color(0xFF3E9E78),
+  Color(0xFFEF4444), Color(0xFFEC4899), Color(0xFF6366F1), Color(0xFF06B6D4), Color(0xFFF97316), Color(0xFF8B5CF6), Color(0xFF64748B),
+];
 
-  Map<String, Object?> toJson() => {'category': category, 'limit': limit};
-  factory Budget.fromJson(Map<String, Object?> j) => Budget(category: j['category'] as String, limit: j['limit'] as int);
+const appIcons = [
+  Icons.restaurant, Icons.home_outlined, Icons.shopping_bag_outlined, Icons.directions_car_outlined, Icons.receipt_long_outlined, Icons.category_outlined,
+  Icons.family_restroom, Icons.volunteer_activism_outlined, Icons.movie_outlined, Icons.two_wheeler, Icons.savings_outlined, Icons.call_split,
+  Icons.work_outline, Icons.credit_score, Icons.card_giftcard, Icons.account_balance, Icons.payments_outlined, Icons.credit_card,
+  Icons.account_balance_wallet_outlined, Icons.local_grocery_store_outlined, Icons.local_cafe_outlined, Icons.flight_outlined, Icons.directions_bus_outlined,
+  Icons.local_hospital_outlined, Icons.school_outlined, Icons.pets, Icons.child_friendly_outlined, Icons.fitness_center, Icons.phone_android, Icons.wifi,
+  Icons.bolt, Icons.water_drop_outlined, Icons.checkroom, Icons.devices_other, Icons.build_outlined, Icons.track_changes,
+];
+
+enum Period { day, week, month, year, once }
+
+class Budget {
+  Budget({String? id, required this.name, required this.limit, this.icon = 35, this.color = 0, this.period = Period.month, this.every = 1, DateTime? start, this.accounts = const {}, this.categories = const {}})
+      : id = id ?? newId(),
+        start = start ?? DateTime(DateTime.now().year, DateTime.now().month);
+  final String id, name;
+  final int limit, icon, color, every;
+  final Period period;
+  final DateTime start;
+  final Set<String> accounts, categories;
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'limit': limit, 'icon': icon, 'color': color, 'period': period.name, 'every': every, 'start': _day(start), 'accounts': [...accounts], 'categories': [...categories]};
+  factory Budget.fromJson(Map<String, Object?> j) {
+    final limit = j['limit'] as int;
+    if (j['name'] == null) {
+      final category = j['category'] as String;
+      final known = categoryOf(category);
+      return Budget(id: category, name: category, limit: limit, icon: known.iconIndex, color: known.colorIndex, categories: {category});
+    }
+    return Budget(
+        id: j['id'] as String, name: j['name'] as String, limit: limit, icon: j['icon'] as int, color: j['color'] as int,
+        period: Period.values.byName(j['period'] as String), every: j['every'] as int, start: _date(j['start']),
+        accounts: {...(j['accounts'] as List).cast<String>()}, categories: {...(j['categories'] as List).cast<String>()});
+  }
 }
 
 class Category {
-  const Category(this.name, this.icon, this.color, this.subs);
+  const Category(this.name, this.iconIndex, this.colorIndex, [this.subs = const []]);
   final String name;
-  final IconData icon;
-  final Color color;
+  final int iconIndex, colorIndex;
   final List<String> subs;
+  IconData get icon => appIcons[iconIndex];
+  Color get color => appColors[colorIndex];
+
+  Category copyWith({String? name, int? iconIndex, int? colorIndex, List<String>? subs}) =>
+      Category(name ?? this.name, iconIndex ?? this.iconIndex, colorIndex ?? this.colorIndex, subs ?? this.subs);
+
+  Map<String, Object?> toJson() => {'name': name, 'icon': iconIndex, 'color': colorIndex, 'subs': subs};
+  factory Category.fromJson(Map<String, Object?> j) => Category(j['name'] as String, j['icon'] as int, j['color'] as int, (j['subs'] as List).cast<String>());
 }
 
-const expenseCategories = [
-  Category('Food & Drinks', Icons.restaurant, Color(0xFF1F9D78), ['Daily Food', 'Groceries', 'Delivery', 'Restaurant', 'Snacks']),
-  Category('Housing', Icons.home_outlined, Color(0xFF0B6B50), ['Rent', 'Maintenance']),
-  Category('Shopping', Icons.shopping_bag_outlined, Color(0xFF3FB68E), ['Online', 'Clothes', 'Electronics']),
-  Category('Transport', Icons.directions_car_outlined, Color(0xFF5FA892), ['Fuel', 'Auto', 'Taxi', 'Public', 'Long Distance']),
-  Category('Bills', Icons.receipt_long_outlined, Color(0xFF2C7A64), ['Electricity', 'Internet', 'Recharge', 'Water', 'Healthcare', 'Subscriptions']),
-  Category('Family', Icons.family_restroom, Color(0xFF3E9E78), []),
-  Category('Giving', Icons.volunteer_activism_outlined, Color(0xFF1F9D78), ['Home', 'Family', 'Friends']),
-  Category('Leisure', Icons.movie_outlined, Color(0xFF3FB68E), ['Entertainment', 'Hobbies', 'Vacations']),
-  Category('Vehicle', Icons.two_wheeler, Color(0xFF5FA892), ['Fuel']),
-  Category('Savings', Icons.savings_outlined, Color(0xFF0B6B50), []),
-  Category('Split', Icons.call_split, Color(0xFF2C7A64), []),
-  Category('Other', Icons.category_outlined, Color(0xFF6E8781), []),
+const defaultExpenseCategories = [
+  Category('Food & Drinks', 0, 1, ['Daily Food', 'Groceries', 'Delivery', 'Restaurant', 'Snacks']),
+  Category('Housing', 1, 0, ['Rent', 'Maintenance']),
+  Category('Shopping', 2, 2, ['Online', 'Clothes', 'Electronics']),
+  Category('Transport', 3, 3, ['Fuel', 'Auto', 'Taxi', 'Public', 'Long Distance']),
+  Category('Bills', 4, 4, ['Electricity', 'Internet', 'Recharge', 'Water', 'Healthcare', 'Subscriptions']),
+  Category('Family', 6, 7),
+  Category('Giving', 7, 1, ['Home', 'Family', 'Friends']),
+  Category('Leisure', 8, 2, ['Entertainment', 'Hobbies', 'Vacations']),
+  Category('Vehicle', 9, 3, ['Fuel']),
+  Category('Savings', 10, 0),
+  Category('Split', 11, 4),
+  Category('Other', 5, 5),
 ];
 
-const incomeCategories = [
-  Category('Salary', Icons.work_outline, Color(0xFF0B6B50), []),
-  Category('Credit Card', Icons.credit_score, Color(0xFF1F9D78), ['Ruppey', 'EMI']),
-  Category('Gifts', Icons.card_giftcard, Color(0xFF3FB68E), []),
-  Category('Other', Icons.category_outlined, Color(0xFF6E8781), []),
+const defaultIncomeCategories = [
+  Category('Salary', 12, 0),
+  Category('Credit Card', 13, 1, ['Ruppey', 'EMI']),
+  Category('Gifts', 14, 2),
+  Category('Other', 5, 5),
 ];
 
-Category categoryOf(String name) => [...expenseCategories, ...incomeCategories].firstWhere((c) => c.name == name, orElse: () => expenseCategories.last);
+List<Category> expenseCategories = [...defaultExpenseCategories];
+List<Category> incomeCategories = [...defaultIncomeCategories];
+
+Category categoryOf(String name) =>
+    expenseCategories.where((c) => c.name == name).firstOrNull ?? incomeCategories.where((c) => c.name == name).firstOrNull ?? expenseCategories.firstWhere((c) => c.name == 'Other');

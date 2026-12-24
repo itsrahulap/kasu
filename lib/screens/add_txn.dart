@@ -190,7 +190,7 @@ class _AddSheetState extends State<_AddSheet> {
   }
 
   Widget _accountChips(List<Account> accounts, List<Txn> txns, String? selected, ValueChanged<String> onPick) => _chips([
-        for (final a in accounts) _chip(a.name, accountIcon(a.type), accountColor(a.type), a.id == selected, () => setState(() => onPick(a.id)), money(balanceOf(a, txns))),
+        for (final a in accounts) _chip(a.name, iconOfAccount(a), colorOfAccount(a), a.id == selected, () => setState(() => onPick(a.id)), money(balanceOf(a, txns))),
       ]);
 
   Widget _key(Widget child, String label, VoidCallback onTap, {int flex = 1, Color? color}) => Expanded(

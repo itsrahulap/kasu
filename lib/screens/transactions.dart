@@ -96,7 +96,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final from = store.account(t.accountId), to = store.account(t.toAccountId);
     final category = categoryOf(t.category);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final lineColor = from == null ? muted : accountColor(from.type);
+    final lineColor = from == null ? muted : colorOfAccount(from);
     final title = transfer ? 'Transfer' : (t.sub.isEmpty ? t.category : '${t.category} • ${t.sub}');
     final accountLine = transfer ? '${from?.name ?? '?'} → ${to?.name ?? '?'}' : from?.name ?? '?';
     return InkWell(
@@ -110,7 +110,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
               Row(children: [
-                if (from != null) ...[Icon(accountIcon(from.type), size: 13, color: lineColor), const SizedBox(width: 4)],
+                if (from != null) ...[Icon(iconOfAccount(from), size: 13, color: lineColor), const SizedBox(width: 4)],
                 Flexible(child: Text(accountLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: lineColor))),
               ]),
               if (t.note.isNotEmpty) Text(t.note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: muted)),

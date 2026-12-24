@@ -7,8 +7,13 @@ import 'package:sqflite/sqflite.dart';
 import 'ledger.dart';
 import 'models.dart';
 
+String _entry((String, String) e) => '${e.$1}/${e.$2}';
+
 class Store extends ChangeNotifier {
-  Store([this._db]);
+  Store([this._db]) {
+    expenseCategories = [...defaultExpenseCategories];
+    incomeCategories = [...defaultIncomeCategories];
+  }
   final Database? _db;
   final Map<String, Account> _accounts = {};
   final Map<String, Txn> _txns = {};
@@ -20,10 +25,15 @@ class Store extends ChangeNotifier {
     final db = await openDatabase(join(await getDatabasesPath(), 'hisab.db'), version: 1,
         onCreate: (db, _) => db.execute('CREATE TABLE records (kind TEXT, id TEXT, json TEXT, PRIMARY KEY (kind, id))'));
     final store = Store(db);
-    for (final row in await db.query('records')) {
+    final rows = await db.query('records');
+    for (final row in [...rows.where((r) => r['kind'] == 'categories'), ...rows.where((r) => r['kind'] != 'categories')]) {
       final j = jsonDecode(row['json'] as String) as Map<String, Object?>;
       final id = row['id'] as String;
       switch (row['kind']) {
+        case 'categories':
+          List<Category> read(String key) => [for (final c in j[key] as List) Category.fromJson(c as Map<String, Object?>)];
+          expenseCategories = read('expense');
+          incomeCategories = read('income');
         case 'account':
           store._accounts[id] = Account.fromJson(j);
         case 'txn':
@@ -63,7 +73,7 @@ class Store extends ChangeNotifier {
   }
 
   Future<bool> deleteAccount(String id) async {
-    if (_txns.values.any((t) => t.accountId == id || t.toAccountId == id) || _bills.values.any((b) => b.accountId == id)) return false;
+    if (_txns.values.any((t) => t.accountId == id || t.toAccountId == id) || _bills.values.any((b) => b.accountId == id) || _budgets.values.any((b) => b.accounts.contains(id))) return false;
     _accounts.remove(id);
     await _remove('account', id);
     return true;
@@ -89,8 +99,78 @@ class Store extends ChangeNotifier {
     for (final t in fresh) {
       _txns[t.id] = t;
     }
+    var added = false;
+    for (final t in fresh.where((t) => t.kind != TxnKind.transfer)) {
+      final list = categoriesOf(t.kind);
+      final i = list.indexWhere((c) => c.name == t.category);
+      if (i < 0) {
+        list.add(Category(t.category, 5, 5, [if (t.sub.isNotEmpty) t.sub]));
+        added = true;
+      } else if (t.sub.isNotEmpty && !list[i].subs.contains(t.sub)) {
+        list[i] = list[i].copyWith(subs: [...list[i].subs, t.sub]);
+        added = true;
+      }
+    }
+    if (added) await _saveCategories();
     notifyListeners();
     return fresh.length;
+  }
+
+  List<Category> categoriesOf(TxnKind kind) => kind == TxnKind.income ? incomeCategories : expenseCategories;
+
+  Future<void> _saveCategories() =>
+      _put('categories', 'all', {'expense': [for (final c in expenseCategories) c.toJson()], 'income': [for (final c in incomeCategories) c.toJson()]});
+
+  bool categoryUsed(TxnKind kind, String name, [String? sub]) =>
+      _txns.values.any((t) => t.kind == kind && t.category == name && (sub == null || t.sub == sub)) ||
+      (kind == TxnKind.expense && _budgets.values.any((b) => b.categories.any((c) => sub == null ? c == name || c.startsWith('$name/') : c == '$name/$sub')));
+
+  Future<void> saveCategory(TxnKind kind, int? index, Category c) async {
+    final list = categoriesOf(kind);
+    if (index == null) {
+      list.add(c);
+      return _saveCategories();
+    }
+    final old = list[index].name;
+    list[index] = c;
+    if (old != c.name) await _recategorize(kind, (category, sub) => category == old ? (c.name, sub) : (category, sub));
+    await _saveCategories();
+  }
+
+  Future<void> renameSub(TxnKind kind, int index, String from, String to) async {
+    final list = categoriesOf(kind);
+    final name = list[index].name;
+    list[index] = list[index].copyWith(subs: [for (final s in list[index].subs) s == from ? to : s]);
+    await _recategorize(kind, (category, sub) => category == name && sub == from ? (category, to) : (category, sub));
+    await _saveCategories();
+  }
+
+  Future<void> _recategorize(TxnKind kind, (String, String) Function(String category, String sub) change) async {
+    for (final t in _txns.values.where((t) => t.kind == kind).toList()) {
+      final (category, sub) = change(t.category, t.sub);
+      if (category == t.category && sub == t.sub) continue;
+      await saveTxn(Txn(id: t.id, kind: t.kind, amount: t.amount, date: t.date, accountId: t.accountId, toAccountId: t.toAccountId, category: category, sub: sub, note: t.note, salary: t.salary));
+    }
+    if (kind != TxnKind.expense) return;
+    for (final b in _budgets.values.toList()) {
+      final next = {
+        for (final entry in b.categories)
+          if (entry.split('/') case [final category, final sub]) _entry(change(category, sub)) else change(entry, '').$1
+      };
+      if (next.length == b.categories.length && next.containsAll(b.categories)) continue;
+      await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, accounts: b.accounts, categories: next));
+    }
+  }
+
+  Future<void> deleteCategory(TxnKind kind, int index) {
+    categoriesOf(kind).removeAt(index);
+    return _saveCategories();
+  }
+
+  Future<void> moveCategory(TxnKind kind, int index, int by) {
+    final list = categoriesOf(kind);
+    list.insert(index + by, list.removeAt(index));
+    return _saveCategories();
   }
 
   Future<void> saveTxn(Txn t) {

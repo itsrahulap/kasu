@@ -17,7 +17,7 @@ flowchart TD
 | `lib/main.dart` | App start, theme mode, four tabs and the add button |
 | `lib/store.dart` | Holds all records in memory and writes each change to SQLite |
 | `lib/ledger.dart` | Balances, card statements, due dates, totals |
-| `lib/models.dart` | Account, Txn, Bill, Budget and the fixed categories |
+| `lib/models.dart` | Account, Txn, Bill, Budget, categories and the icon and colour lists |
 | `lib/widgets.dart` | `StoreScope`, money formatting, cards, rows, charts |
 | `lib/theme.dart` | Light and dark themes |
 
@@ -69,8 +69,19 @@ erDiagram
         bool subscription
     }
     BUDGET {
-        string category
+        string name
         int limit
+        enum period "day, week, month, year, once"
+        int every
+        date start
+        set accounts "empty means all"
+        set categories "Name or Name/Sub, empty means all"
+    }
+    CATEGORY {
+        string name
+        int icon
+        int color
+        list subs
     }
 ```
 

@@ -4,7 +4,7 @@ import '../ledger.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'budgets.dart';
+import 'edit_categories.dart';
 
 DateTime periodStart(DateTime month, bool yearly) => DateTime(month.year, yearly ? 1 : month.month);
 
@@ -60,11 +60,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final total = totals.values.fold(0, (s, v) => s + v);
     final color = _kind == TxnKind.expense ? expenseColor : incomeColor;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    Category category(String name) => _kind == TxnKind.expense ? categoryOf(name) : incomeCategories.firstWhere((c) => c.name == name, orElse: () => incomeCategories.last);
+    Category category(String name) => _kind == TxnKind.expense ? categoryOf(name) : incomeCategories.firstWhere((c) => c.name == name, orElse: () => incomeCategories.firstWhere((c) => c.name == 'Other'));
 
     return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 88), children: [
       ScreenTitle('Categories',
-          action: IconButton(tooltip: 'Budgets', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BudgetsScreen())), icon: const Icon(Icons.track_changes))),
+          action: IconButton(tooltip: 'Edit categories', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EditCategoriesScreen())), icon: const Icon(Icons.edit))),
       SegmentedButton<TxnKind>(
         segments: const [ButtonSegment(value: TxnKind.expense, label: Text('Expense')), ButtonSegment(value: TxnKind.income, label: Text('Income'))],
         selected: {_kind},

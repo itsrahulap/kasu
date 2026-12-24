@@ -17,6 +17,10 @@ Color accountColor(AccountType type) => switch (type) {
       AccountType.card => const Color(0xFF1F9D78),
     };
 
+IconData iconOfAccount(Account a) => a.icon == null ? accountIcon(a.type) : appIcons[a.icon!];
+
+Color colorOfAccount(Account a) => a.color == null ? accountColor(a.type) : appColors[a.color!];
+
 class AccountsScreen extends StatelessWidget {
   const AccountsScreen({super.key});
 
@@ -24,45 +28,22 @@ class AccountsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final txns = store.txns;
+    void edit([Account? a]) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _AccountForm(a)));
     return Scaffold(
-      appBar: AppBar(title: const Text('Accounts'), actions: [
-        IconButton(tooltip: 'Add account', onPressed: () => _editAccount(context), icon: const Icon(Icons.add)),
-      ]),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
-        for (final (title, type) in const [('Bank', AccountType.bank), ('Cash', AccountType.cash), ('Credit cards', AccountType.card)])
-          if (store.accountsOf(type).isNotEmpty) ...[
-            SectionCard(title: title, children: [
-              for (final a in store.accountsOf(type))
-                ItemRow(
-                  icon: accountIcon(type),
-                  color: accountColor(type),
-                  title: a.name,
-                  subtitle: a.last4.isEmpty ? null : '•••• ${a.last4}',
-                  amount: money(balanceOf(a, txns)),
-                  amountColor: balanceOf(a, txns) < 0 ? expenseColor : null,
-                  onTap: () => _editAccount(context, a),
-                ),
-            ]),
-            const SizedBox(height: 8),
-          ],
-        SectionCard(children: [
-          Row(children: [
-            const Expanded(child: Text('Total balance', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-            Text(money(totalBalance(store.accounts, txns)), style: const TextStyle(fontSize: 16)),
-          ]),
-        ]),
+      appBar: AppBar(title: const Text('Accounts'), actions: [IconButton(tooltip: 'New account', onPressed: edit, icon: const Icon(Icons.add))]),
+      body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
+        for (final a in store.accounts)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            leading: IconTile(iconOfAccount(a), colorOfAccount(a), size: 44),
+            title: Text(a.name),
+            subtitle: Text(money(balanceOf(a, txns)), style: TextStyle(color: balanceOf(a, txns) < 0 ? expenseColor : null)),
+            onTap: () => edit(a),
+          ),
       ]),
     );
   }
 }
-
-Future<void> _editAccount(BuildContext context, [Account? account]) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => _AccountForm(account),
-    );
 
 class _AccountForm extends StatefulWidget {
   const _AccountForm(this.account);
@@ -74,16 +55,35 @@ class _AccountForm extends StatefulWidget {
 class _AccountFormState extends State<_AccountForm> {
   final _form = GlobalKey<FormState>();
   late var _type = widget.account?.type ?? AccountType.bank;
+  late var _icon = widget.account?.icon ?? _defaultIcon(_type);
+  late var _color = widget.account?.color ?? _defaultColor(_type);
+  late var _customIcon = widget.account?.icon != null;
   late final _name = TextEditingController(text: widget.account?.name);
-  late final _opening = TextEditingController(text: _plain(widget.account == null ? 0 : (_type == AccountType.card ? -widget.account!.opening : widget.account!.opening)));
+  final _balance = TextEditingController();
   late final _limit = TextEditingController(text: _plain(widget.account?.limit ?? 0));
   late final _statement = TextEditingController(text: '${widget.account?.statementDay ?? 1}');
   late final _due = TextEditingController(text: '${widget.account?.dueDay ?? 1}');
   late final _last4 = TextEditingController(text: widget.account?.last4);
+  var _moved = 0;
+  var _loaded = false;
+
+  static int _defaultIcon(AccountType type) => appIcons.indexOf(accountIcon(type));
+  static int _defaultColor(AccountType type) => switch (type) { AccountType.bank => 6, AccountType.cash => 7, AccountType.card => 1 };
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final a = widget.account;
+    if (_loaded || a == null) return;
+    _loaded = true;
+    final current = balanceOf(a, StoreScope.of(context).txns);
+    _moved = current - a.opening;
+    _balance.text = _plain(a.type == AccountType.card ? -current : current);
+  }
 
   @override
   void dispose() {
-    for (final c in [_name, _opening, _limit, _statement, _due, _last4]) {
+    for (final c in [_name, _balance, _limit, _statement, _due, _last4]) {
       c.dispose();
     }
     super.dispose();
@@ -102,16 +102,18 @@ class _AccountFormState extends State<_AccountForm> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final card = _type == AccountType.card;
-    final opening = _signed(_opening.text)!;
+    final entered = _signed(_balance.text)!;
     await StoreScope.of(context).saveAccount(Account(
       id: widget.account?.id,
       name: _name.text.trim(),
       type: _type,
-      opening: card ? -opening : opening,
+      opening: (card ? -entered : entered) - _moved,
       limit: card ? _signed(_limit.text)! : 0,
       statementDay: card ? int.parse(_statement.text) : 1,
       dueDay: card ? int.parse(_due.text) : 1,
       last4: _last4.text.trim(),
+      icon: _customIcon ? _icon : null,
+      color: _customIcon ? _color : null,
     ));
     if (mounted) Navigator.pop(context);
   }
@@ -129,8 +131,11 @@ class _AccountFormState extends State<_AccountForm> {
     if (ok != true) return;
     final deleted = await store.deleteAccount(widget.account!.id);
     if (!mounted) return;
-    Navigator.pop(context);
-    if (!deleted) messenger.showSnackBar(const SnackBar(content: Text('This account has transactions or bills. Remove those first.')));
+    if (deleted) {
+      Navigator.pop(context);
+    } else {
+      messenger.showSnackBar(const SnackBar(content: Text('This account has transactions, bills or budgets. Remove those first.')));
+    }
   }
 
   Widget _field(TextEditingController controller, String label, {String? Function(String)? check, TextInputType? keyboard, int? maxLength}) => Padding(
@@ -139,6 +144,7 @@ class _AccountFormState extends State<_AccountForm> {
           controller: controller,
           keyboardType: keyboard,
           maxLength: maxLength,
+          onChanged: (_) => setState(() {}),
           decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), counterText: ''),
           validator: (v) => check?.call(v ?? ''),
         ),
@@ -154,34 +160,62 @@ class _AccountFormState extends State<_AccountForm> {
   Widget build(BuildContext context) {
     const decimal = TextInputType.numberWithOptions(decimal: true, signed: true);
     final card = _type == AccountType.card;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Form(
+    final entered = _signed(_balance.text) ?? 0;
+    final available = card ? (_signed(_limit.text) ?? 0) - entered : entered;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.account == null ? 'New account' : 'Edit account'), actions: [
+        IconButton(tooltip: 'Save', onPressed: _save, icon: const Icon(Icons.check)),
+        if (widget.account != null) IconButton(tooltip: 'Delete account', onPressed: _delete, icon: const Icon(Icons.delete_outline)),
+      ]),
+      body: Form(
         key: _form,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(widget.account == null ? 'New account' : 'Edit account', style: const TextStyle(fontSize: 20)),
-          const SizedBox(height: 12),
+        child: ListView(padding: const EdgeInsets.all(16), children: [
           SegmentedButton<AccountType>(
             segments: const [
               ButtonSegment(value: AccountType.bank, label: Text('Bank')),
               ButtonSegment(value: AccountType.cash, label: Text('Cash')),
-              ButtonSegment(value: AccountType.card, label: Text('Card')),
+              ButtonSegment(value: AccountType.card, label: Text('Credit')),
             ],
             selected: {_type},
-            onSelectionChanged: widget.account == null ? (s) => setState(() => _type = s.first) : null,
+            onSelectionChanged: widget.account == null
+                ? (s) => setState(() {
+                      _type = s.first;
+                      if (!_customIcon) {
+                        _icon = _defaultIcon(_type);
+                        _color = _defaultColor(_type);
+                      }
+                    })
+                : null,
           ),
-          const SizedBox(height: 12),
-          _field(_name, 'Name', check: (v) => v.trim().isEmpty ? 'Enter a name' : null),
-          _field(_opening, card ? 'Amount owed at start' : 'Opening balance', check: _amount, keyboard: decimal),
+          const SizedBox(height: 16),
+          NameWithIcon(
+            controller: _name,
+            icon: _icon,
+            color: _color,
+            onIcon: (i, c) => setState(() {
+              _icon = i;
+              _color = c;
+              _customIcon = true;
+            }),
+          ),
+          const Divider(height: 32),
+          _field(_balance, card ? 'Amount owed now' : 'Current balance', check: _amount, keyboard: decimal),
+          if (card) _field(_limit, 'Credit limit', check: (v) => (_signed(v) ?? -1) < 0 ? 'Enter an amount' : null, keyboard: decimal),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: incomeColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              Expanded(child: Text(card ? 'Available credit' : 'Available balance')),
+              Text(money(available), style: TextStyle(fontWeight: FontWeight.w600, color: available < 0 ? expenseColor : incomeColor)),
+            ]),
+          ),
+          const Divider(height: 32),
           if (card) ...[
-            _field(_limit, 'Credit limit', check: (v) => (_signed(v) ?? -1) < 0 ? 'Enter an amount' : null, keyboard: decimal),
             _field(_statement, 'Statement day of month', check: _day, keyboard: TextInputType.number),
             _field(_due, 'Due day of month', check: _day, keyboard: TextInputType.number),
           ],
           if (_type != AccountType.cash)
             _field(_last4, 'Last 4 digits (optional)', keyboard: TextInputType.number, maxLength: 4, check: (v) => RegExp(r'^\d{0,4}$').hasMatch(v.trim()) ? null : 'Digits only'),
-          FilledButton(onPressed: _save, child: const Text('Save')),
-          if (widget.account != null) TextButton(onPressed: _delete, child: const Text('Delete account', style: TextStyle(color: expenseColor))),
         ]),
       ),
     );

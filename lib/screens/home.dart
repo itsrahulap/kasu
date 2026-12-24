@@ -164,8 +164,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final budgets = store.budgets;
     final rows = <(String, IconData, Color, int, int)>[
       if (budgets.isNotEmpty)
-        ('Total', Icons.track_changes, const Color(0xFF6E8781), budgets.fold(0, (s, b) => s + (spent[b.category] ?? 0)), budgets.fold(0, (s, b) => s + b.limit)),
-      for (final b in budgets) (b.category, categoryOf(b.category).icon, categoryOf(b.category).color, spent[b.category] ?? 0, b.limit),
+        ('Total', Icons.track_changes, const Color(0xFF6E8781), budgets.fold(0, (s, b) => s + budgetSpent(b, txns, today)), budgets.fold(0, (s, b) => s + b.limit)),
+      for (final b in budgets) (b.name, appIcons[b.icon], appColors[b.color], budgetSpent(b, txns, today), b.limit),
     ];
 
     final sections = <Widget>[
@@ -234,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ]),
       ]),
       SectionCard(title: 'Budgets', onTap: () => _open(const BudgetsScreen()), children: [
-        if (rows.isEmpty) const Text('Set a limit per category'),
+        if (rows.isEmpty) const Text('Set a spending limit'),
         for (final (name, icon, color, used, limit) in rows) _budgetRow(name, icon, color, used, limit),
       ]),
     ];
