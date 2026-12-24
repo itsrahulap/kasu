@@ -134,7 +134,7 @@ class AppChip extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: Container(
-            height: note == null ? 32 : 42,
+            height: scaled(context, note == null ? 32 : 42),
             padding: EdgeInsets.only(left: leading == null ? 12 : 4, right: removable ? 6 : 12),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (leading != null) ...[leading!, const SizedBox(width: 8)],
@@ -150,6 +150,8 @@ class AppChip extends StatelessWidget {
     );
   }
 }
+
+double scaled(BuildContext context, double height) => height * math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
 
 class SectionCard extends StatelessWidget {
   const SectionCard({super.key, this.title, this.subtitle, this.trailing, this.onTap, this.children = const []});

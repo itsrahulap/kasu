@@ -132,6 +132,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           SizedBox(
             height: 44,
             child: Row(children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(children: [
               chip('Income', _showIncome && !_showTotal, () {
                 _showIncome = _showTotal || !_showIncome;
                 _showTotal = false;
@@ -144,7 +149,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 _showTotal = !_showTotal;
                 if (!_showTotal) _showIncome = _showExpense = true;
               }),
-              const Spacer(),
+                  ]),
+                ),
+              ),
               PopupMenuButton<_Group>(
                 tooltip: 'Group by',
                 onSelected: (g) => setState(() => _group = g),

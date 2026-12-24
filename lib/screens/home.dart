@@ -90,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
             for (final a in store.accounts)
               SizedBox(
                 width: box.maxWidth / 2,
-                height: 44,
+                height: scaled(context, 44),
                 child: InkWell(
                   onTap: () => showAccountSheet(context, a.id),
                   child: Row(children: [
@@ -177,21 +177,21 @@ class _HomeScreenState extends State<HomeScreen> {
           return InkWell(
             onTap: () => _open(BudgetDetailScreen(b.id)),
             child: SizedBox(
-              height: 60,
+              height: scaled(context, 60),
               child: Row(children: [
                 SizedBox(
                   width: 38,
                   height: 48,
                   child: Stack(alignment: Alignment.topCenter, children: [
                     SizedBox.square(dimension: 38, child: CustomPaint(painter: _Ring(percent), child: Center(child: IconTile(appIcons[b.icon], appColors[b.color], size: 29, round: true)))),
-                    Align(alignment: Alignment.bottomCenter, child: Text('${math.min(percent, 100)}%', style: const TextStyle(fontSize: 10))),
+                    Align(alignment: Alignment.bottomCenter, child: Text('${math.min(percent, 100)}%', maxLines: 1, softWrap: false, style: const TextStyle(fontSize: 10))),
                   ]),
                 ),
                 const SizedBox(width: 11),
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(b.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
-                    Text('${money(spent)} of ${money(b.limit)}', style: TextStyle(fontSize: 12, color: muted)),
+                    Text('${money(spent)} of ${money(b.limit)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: muted)),
                   ]),
                 ),
                 Text(money(left), style: TextStyle(fontSize: 16, color: left > 0 ? incomeColor(context) : (left < 0 ? expenseColor(context) : null))),

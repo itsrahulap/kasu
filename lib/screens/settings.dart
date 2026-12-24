@@ -84,6 +84,34 @@ class SettingsScreen extends StatelessWidget {
     if (picked != null) await store.setTheme(picked);
   }
 
+  Future<void> _pickWidgetBudgets(BuildContext context, Store store) async {
+    final picked = [for (final id in store.widgetBudgets) if (store.budgets.any((b) => b.id == id)) id];
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setState) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const ListTile(title: Text('Widget budgets'), subtitle: Text('Pick up to 3. None picked shows the first 3.')),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final b in store.budgets)
+                  CheckboxListTile(
+                    title: Text(b.name),
+                    value: picked.contains(b.id),
+                    onChanged: picked.length >= 3 && !picked.contains(b.id) ? null : (on) => setState(() => on! ? picked.add(b.id) : picked.remove(b.id)),
+                  ),
+              ]),
+            ),
+            Padding(padding: const EdgeInsets.all(12), child: FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Done'))),
+          ]),
+        ),
+      ),
+    );
+    if (done == true) await store.saveWidgetBudgets(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
@@ -108,6 +136,8 @@ class SettingsScreen extends StatelessWidget {
           row(Icons.account_balance_wallet, 'Accounts', () => open(const AccountsScreen())),
           row(Icons.donut_large, 'Categories', () => open(const EditCategoriesScreen())),
           row(Icons.track_changes, 'Budgets', () => open(const BudgetsScreen())),
+          row(Icons.widgets_rounded, 'Widget budgets', () => _pickWidgetBudgets(context, store),
+              store.widgetBudgets.isEmpty ? 'First 3' : [for (final id in store.widgetBudgets) ...store.budgets.where((b) => b.id == id).map((b) => b.name)].join(', ')),
         ]),
         group([
           row(Icons.payments_rounded, 'Cash', () => open(const CashScreen())),

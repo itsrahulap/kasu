@@ -25,6 +25,7 @@ class Store extends ChangeNotifier {
   Set<String> homeHidden = {};
   Set<String> balanceAccounts = {};
   List<String> accountOrder = [];
+  List<String> widgetBudgets = [];
   List<Txn>? _sorted;
   Batch? _batch;
   var _grouped = false;
@@ -58,6 +59,8 @@ class Store extends ChangeNotifier {
           store._budgets[id] = Budget.fromJson(j);
         case 'setting' when id == 'accounts':
           store.accountOrder = (j['order'] as List).cast<String>();
+        case 'setting' when id == 'widget':
+          store.widgetBudgets = (j['budgets'] as List).cast<String>();
         case 'setting' when id == 'theme':
           store.themeMode = ThemeMode.values.byName(j['theme'] as String);
         case 'setting' when id == 'home':
@@ -105,7 +108,7 @@ class Store extends ChangeNotifier {
   void Function() _snapshot() {
     final accounts = {..._accounts}, txns = {..._txns}, bills = {..._bills}, budgets = {..._budgets};
     final expense = [...expenseCategories], income = [...incomeCategories];
-    final order = homeOrder, hidden = homeHidden, shown = balanceAccounts, arranged = accountOrder, theme = themeMode;
+    final order = homeOrder, hidden = homeHidden, shown = balanceAccounts, arranged = accountOrder, widgeted = widgetBudgets, theme = themeMode;
     void restore<T>(Map<String, T> map, Map<String, T> from) => map
       ..clear()
       ..addAll(from);
@@ -120,6 +123,7 @@ class Store extends ChangeNotifier {
       homeHidden = hidden;
       balanceAccounts = shown;
       accountOrder = arranged;
+      widgetBudgets = widgeted;
       themeMode = theme;
       notifyListeners();
     };
@@ -338,6 +342,11 @@ class Store extends ChangeNotifier {
     return _put('setting', 'home', {'order': homeOrder, 'hidden': homeHidden.toList(), 'accounts': balanceAccounts.toList()});
   }
 
+  Future<void> saveWidgetBudgets(List<String> ids) {
+    widgetBudgets = ids;
+    return _put('setting', 'widget', {'budgets': ids});
+  }
+
   List<Category> _merged(List<Category> from, List<Category> mine) => [
         for (final c in from)
           if (mine.where((m) => m.name == c.name).firstOrNull case final old?)
@@ -410,6 +419,7 @@ class Store extends ChangeNotifier {
         'home': {'order': homeOrder, 'hidden': [...homeHidden], 'accounts': [...balanceAccounts]},
         'theme': themeMode.name,
         'accountOrder': accountOrder,
+        'widgetBudgets': widgetBudgets,
       });
 
   Future<int> importBackup(String source) async {
@@ -418,7 +428,7 @@ class Store extends ChangeNotifier {
     final List<Bill> bills;
     final List<Budget> budgets;
     final List<Category> expense, income;
-    final List<String> order, hidden, shown, arranged;
+    final List<String> order, hidden, shown, arranged, widgeted;
     final ThemeMode theme;
     try {
       final j = jsonDecode(source) as Map<String, Object?>;
@@ -437,6 +447,7 @@ class Store extends ChangeNotifier {
       shown = (home['accounts'] as List).cast<String>().toList();
       theme = ThemeMode.values.byName(j['theme'] as String);
       arranged = ((j['accountOrder'] as List?) ?? const []).cast<String>().toList();
+      widgeted = ((j['widgetBudgets'] as List?) ?? const []).cast<String>().toList();
     } on FormatException {
       rethrow;
     } catch (_) {
@@ -471,6 +482,7 @@ class Store extends ChangeNotifier {
       incomeCategories = _merged(income, own(incomeCategories, defaultIncomeCategories));
       _addCategoriesOf(_txns.values, expenseCategories, incomeCategories);
       await _saveCategories();
+      if (widgeted.isNotEmpty) await saveWidgetBudgets(widgeted);
       await saveHome(order: order, hidden: hidden.toSet(), accounts: shown.toSet().intersection(_accounts.keys.toSet()));
       await setTheme(theme);
       if (arranged.isNotEmpty) await _saveAccountOrder(arranged);

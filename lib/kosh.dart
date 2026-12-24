@@ -308,7 +308,7 @@ class ShareRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: SizedBox(
-        height: 64,
+        height: scaled(context, 64),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(children: [
@@ -324,7 +324,7 @@ class ShareRow extends StatelessWidget {
                 Row(children: [
                   pill(fill, color),
                   if (fill < 1000) ...[const SizedBox(width: 4), pill(1000 - fill, Theme.of(context).colorScheme.outlineVariant)],
-                  SizedBox(width: 40, child: Text(share > 0 && share < 0.01 ? '<1%' : '${(share * 100).toInt()}%', textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+                  SizedBox(width: 40, child: Text(share > 0 && share < 0.01 ? '<1%' : '${(share * 100).toInt()}%', maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant))),
                 ]),
               ]),
             ),
@@ -415,7 +415,9 @@ class _BalanceHistoryState extends State<BalanceHistory> {
         labels: axisDates([for (final p in series) p.$1], months: monthly),
         pointLabel: (i) => '${dayText(series[i].$1)}  ${money(series[i].$2)}',
       ),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         for (final (range, name) in const [(Range.week, 'Week'), (Range.month, 'Month'), (Range.year, 'Year'), (Range.all, 'All')])
           InkWell(
             borderRadius: BorderRadius.circular(12),
@@ -437,6 +439,7 @@ class _BalanceHistoryState extends State<BalanceHistory> {
             ),
           ),
       ]),
+      ),
     ]);
   }
 }

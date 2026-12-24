@@ -17,17 +17,32 @@ import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 
 abstract class KasuWidget(private val layout: Int) : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val views = RemoteViews(context.packageName, layout)
-        render(context, views, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
-        manager.updateAppWidget(ids, views)
+        val data = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        for (id in ids) {
+            val options = manager.getAppWidgetOptions(id)
+            val views = RemoteViews(context.packageName, layout)
+            render(context, views, data, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250), options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150))
+            manager.updateAppWidget(id, views)
+        }
     }
 
-    abstract fun render(context: Context, views: RemoteViews, data: SharedPreferences)
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
+        onUpdate(context, manager, intArrayOf(id))
+
+    abstract fun render(context: Context, views: RemoteViews, data: SharedPreferences, width: Int, height: Int)
+
+    protected fun show(views: RemoteViews, id: Int, visible: Boolean) = views.setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
+
+    protected fun pad(context: Context, views: RemoteViews, id: Int, side: Int, top: Int, bottom: Int) {
+        val density = context.resources.displayMetrics.density
+        views.setViewPadding(id, (side * density).toInt(), (top * density).toInt(), (side * density).toInt(), (bottom * density).toInt())
+    }
 
     protected fun open(context: Context, views: RemoteViews, id: Int, action: String, code: Int) {
         val intent = Intent(context, MainActivity::class.java)
@@ -51,13 +66,18 @@ abstract class KasuWidget(private val layout: Int) : AppWidgetProvider() {
 }
 
 class BalanceWidget : KasuWidget(R.layout.widget_balance) {
-    override fun render(context: Context, views: RemoteViews, data: SharedPreferences) {
+    override fun render(context: Context, views: RemoteViews, data: SharedPreferences, width: Int, height: Int) {
         views.setTextViewText(R.id.balance, data.getString("balance", "0₹"))
         views.setTextViewText(R.id.month, data.getString("month", "This month"))
         views.setTextViewText(R.id.spent, "↓ " + data.getString("spent", "0₹"))
         views.setTextViewText(R.id.income, "↑ " + data.getString("income", "0₹"))
         val values = data.getString("spark", "")!!.split(",").mapNotNull { it.toFloatOrNull() }
         views.setImageViewBitmap(R.id.spark, wave(values))
+        show(views, R.id.pills, height >= 130)
+        show(views, R.id.spark, height >= 100)
+        show(views, R.id.month, width >= 220)
+        show(views, R.id.income, width >= 220)
+        pad(context, views, R.id.content, 0, if (height >= 100) 14 else 6, if (height >= 100) 12 else 6)
         open(context, views, R.id.root, "home", 1)
     }
 
@@ -96,18 +116,23 @@ class BalanceWidget : KasuWidget(R.layout.widget_balance) {
 }
 
 class BudgetsWidget : KasuWidget(R.layout.widget_budgets) {
-    override fun render(context: Context, views: RemoteViews, data: SharedPreferences) {
+    override fun render(context: Context, views: RemoteViews, data: SharedPreferences, width: Int, height: Int) {
         val count = data.getString("count", "0")!!.toInt()
         views.setTextViewText(R.id.title, if (count == 0) "No budgets yet" else "Budgets")
         views.setTextViewText(R.id.month, data.getString("month", "This month"))
+        val shown = count.coerceAtMost(if (width < 200) 1 else if (width < 290) 2 else 3)
+        show(views, R.id.header, height >= 130 || count == 0)
+        show(views, R.id.month, width >= 200)
+        pad(context, views, R.id.root, if (width >= 200) 12 else 6, if (height >= 130) 14 else 6, if (height >= 130) 14 else 6)
         val columns = listOf(
             listOf(R.id.col0, R.id.ring0, R.id.name0, R.id.left0),
             listOf(R.id.col1, R.id.ring1, R.id.name1, R.id.left1),
             listOf(R.id.col2, R.id.ring2, R.id.name2, R.id.left2),
         )
         columns.forEachIndexed { i, (column, ring, name, left) ->
-            views.setViewVisibility(column, if (i < count) View.VISIBLE else View.GONE)
-            if (i >= count) return@forEachIndexed
+            show(views, column, i < shown)
+            if (i >= shown) return@forEachIndexed
+            show(views, left, height >= 90)
             val percent = data.getString("percent$i", "0")!!.toInt()
             views.setTextViewText(name, data.getString("name$i", ""))
             views.setTextViewText(left, data.getString("left$i", ""))

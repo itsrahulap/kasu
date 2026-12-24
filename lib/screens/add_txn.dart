@@ -356,7 +356,7 @@ class _ChipRowState extends State<_ChipRow> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: widget.height,
+        height: scaled(context, widget.height),
         width: double.infinity,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,

@@ -1,13 +1,13 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_hero">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingTop="14dp" android:paddingBottom="12dp">
+    <LinearLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingTop="14dp" android:paddingBottom="12dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="18dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="12sp" android:textColor="#D9FFFFFF" android:text="Total balance" android:layout_weight="1" />
             <TextView android:id="@+id/month" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="12sp" android:textColor="#D9FFFFFF" android:text="This month" />
         </LinearLayout>
-        <TextView android:id="@+id/balance" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="30sp" android:textColor="#FFFFFF" android:text="0₹" android:fontFamily="sans-serif-medium" android:paddingHorizontal="18dp" />
+        <TextView android:id="@+id/balance" android:layout_width="match_parent" android:layout_height="40dp" android:gravity="center_vertical" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="30sp" android:maxLines="1" android:ellipsize="end" android:textSize="30sp" android:textColor="#FFFFFF" android:text="0₹" android:fontFamily="sans-serif-medium" android:paddingHorizontal="18dp" />
         <ImageView android:id="@+id/spark" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitXY" android:importantForAccessibility="no" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="14dp" android:paddingTop="6dp">
+        <LinearLayout android:id="@+id/pills" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="14dp" android:paddingTop="6dp">
             <TextView android:id="@+id/spent" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="#FFFFFF" android:text="↓ 0₹" android:fontFamily="sans-serif-medium" android:background="@drawable/widget_pill" android:paddingHorizontal="10dp" android:paddingVertical="4dp" />
             <TextView android:id="@+id/income" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="#FFFFFF" android:text="↑ 0₹" android:fontFamily="sans-serif-medium" android:background="@drawable/widget_pill" android:paddingHorizontal="10dp" android:paddingVertical="4dp" android:layout_marginStart="8dp" />
         </LinearLayout>

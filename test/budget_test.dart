@@ -78,5 +78,9 @@ void main() {
     await store.saveBudget(Budget(id: 'x', name: 'x', limit: 500, start: DateTime(2026, 12)));
     final data = widgetData(store, DateTime(2026, 12, 4));
     expect((data['balance'], data['spent'], data['count'], data['left0'], data['percent0']), ('3₹', '7₹', '1', '2₹ over', '140'));
+    await store.saveBudget(Budget(id: 'y', name: 'y', limit: 900, start: DateTime(2026, 12)));
+    await store.saveWidgetBudgets(['y', 'gone']);
+    final picked = widgetData(store, DateTime(2026, 12, 4));
+    expect((picked['count'], picked['name0']), ('1', 'y'));
   });
 }

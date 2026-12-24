@@ -14,7 +14,8 @@ Map<String, String> widgetData(Store store, DateTime now) {
   final today = dateOnly(now), txns = store.txns;
   final month = inMonth(txns, today).toList();
   final accounts = store.accounts.where((a) => store.balanceAccounts.isEmpty || store.balanceAccounts.contains(a.id));
-  final budgets = store.budgets.take(3).toList();
+  final chosen = [for (final id in store.widgetBudgets) ...store.budgets.where((b) => b.id == id)];
+  final budgets = (chosen.isEmpty ? store.budgets : chosen).take(3).toList();
   return {
     'balance': money(totalBalance(accounts, txns, upTo: today)),
     'spark': balanceSeries(accounts, txns, DateTime(today.year, today.month, today.day - 29), today).map((p) => p.$2).join(','),
