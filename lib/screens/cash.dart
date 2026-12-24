@@ -114,8 +114,13 @@ class _CashScreenState extends State<CashScreen> {
       appBar: AppBar(title: const Text('Cash')),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         if (wallets.length > 1)
-          Wrap(spacing: 8, children: [
-            for (final w in wallets) ChoiceChip(label: Text(w.label), selected: w.id == cash.id, onSelected: (_) => setState(() => _selected = w.id)),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final w in wallets)
+              AppChip(w.label,
+                  leading: IconTile(iconOfAccount(w), colorOfAccount(w), size: 24),
+                  color: colorOfAccount(w),
+                  selected: w.id == cash.id,
+                  onTap: () => setState(() => _selected = w.id)),
           ]),
         SectionCard(title: 'Cash in wallet', children: [
           Text(money(balanceOf(cash, mine, upTo: dateOnly(now))), style: const TextStyle(fontSize: 30)),

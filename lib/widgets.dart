@@ -110,6 +110,47 @@ class EmptyState extends StatelessWidget {
       );
 }
 
+class AppChip extends StatelessWidget {
+  const AppChip(this.label, {super.key, this.leading, required this.color, required this.selected, required this.onTap, this.note, this.removable = false});
+  final String label;
+  final String? note;
+  final Widget? leading;
+  final Color color;
+  final bool selected, removable;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(12);
+    final ink = selected ? Colors.white : scheme.onSurface;
+    return Semantics(
+      selected: selected,
+      button: true,
+      hint: removable ? 'Remove filter' : null,
+      child: Material(
+        color: selected ? color : scheme.secondaryContainer,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Container(
+            height: note == null ? 32 : 42,
+            padding: EdgeInsets.only(left: leading == null ? 12 : 4, right: removable ? 6 : 12),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 8)],
+              Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: TextStyle(fontSize: 14, height: 1.3, letterSpacing: 0, color: ink)),
+                if (note != null) Text(note!, style: TextStyle(fontSize: 12, height: 1.3, letterSpacing: 0, color: selected ? Colors.white70 : scheme.onSurfaceVariant)),
+              ]),
+              if (removable) ...[const SizedBox(width: 6), Icon(Icons.close_rounded, size: 16, color: ink)],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SectionCard extends StatelessWidget {
   const SectionCard({super.key, this.title, this.subtitle, this.trailing, this.onTap, this.children = const []});
   final String? title, subtitle;

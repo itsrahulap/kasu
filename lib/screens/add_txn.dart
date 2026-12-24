@@ -41,6 +41,7 @@ Future<void> showAddTxn(BuildContext context, {Txn? edit, TxnKind kind = TxnKind
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
     builder: (_) => _AddSheet(edit: edit, kind: kind, accountId: accountId, toAccountId: toAccountId, amount: amount, salary: salary, category: category, date: date),
   );
 }
@@ -115,7 +116,7 @@ class _AddSheetState extends State<_AddSheet> {
       return;
     }
     _saving = true;
-    final category = transfer ? 'Other' : _category!;
+    final category = transfer ? 'Other' : _category ?? 'Other';
     await StoreScope.of(context).saveTxn(Txn(
       id: widget.edit?.id,
       kind: _kind,
@@ -156,42 +157,16 @@ class _AddSheetState extends State<_AddSheet> {
 
   void _shift(int days) => setState(() => _date = DateTime(_date.year, _date.month, _date.day + days, _date.hour, _date.minute));
 
-  Widget _chip(String label, Widget leading, Color color, bool selected, VoidCallback onTap, {double height = 36, String? note, Color? ink}) {
-    final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(note != null ? 12 : height / 2);
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: selected ? color.withValues(alpha: 0.18) : scheme.secondaryContainer,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: selected ? BorderSide(color: color, width: 1.5) : BorderSide.none),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: Container(
-            height: height,
-            padding: EdgeInsets.only(left: note != null ? 8 : 4, right: 14),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              leading,
-              SizedBox(width: note != null ? 10 : 8),
-              Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: TextStyle(fontSize: height < 36 ? 12 : 14, fontWeight: note != null ? FontWeight.w500 : null, color: ink ?? scheme.onSurface)),
-                if (note != null) Text(note, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-              ]),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _chip(String label, Widget leading, Color color, bool selected, VoidCallback onTap, {String? note}) =>
+      AppChip(label, leading: leading, color: color, selected: selected, onTap: onTap, note: note);
 
   Widget _accountChips(List<Account> accounts, List<Txn> txns, String? selected, ValueChanged<String> onPick) => _ChipRow(
-        height: 56,
+        height: 42,
         selected: accounts.indexWhere((a) => a.id == selected),
         children: [
           for (final a in accounts)
-            _chip(a.label, IconTile(iconOfAccount(a), colorOfAccount(a), size: 28), colorOfAccount(a), a.id == selected, () => setState(() => onPick(a.id)),
-                height: 48, note: money(balanceOf(a, txns))),
+            _chip(a.label, IconTile(iconOfAccount(a), colorOfAccount(a), size: 24), colorOfAccount(a), a.id == selected, () => setState(() => onPick(a.id)),
+                note: money(balanceOf(a, txns))),
         ],
       );
 
@@ -250,11 +225,11 @@ class _AddSheetState extends State<_AddSheet> {
     final plain = TextButton.styleFrom(foregroundColor: scheme.onSurface, textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500));
     _from ??= accounts.where((a) => a.type != AccountType.card).firstOrNull?.id ?? accounts.firstOrNull?.id;
     final categories = _kind == TxnKind.income ? incomeCategories : expenseCategories;
-    if (!categories.any((c) => c.name == _category)) {
-      _category = _kind == TxnKind.income ? 'Other' : categories.first.name;
+    final category = categories.where((c) => c.name == _category).firstOrNull;
+    if (category == null) {
+      _category = null;
       _sub = '';
     }
-    final category = categories.firstWhere((c) => c.name == _category);
     final value = evalExpr(_expr);
     final isSum = RegExp(r'[+\-×÷]').hasMatch(_expr);
     final color = switch (_kind) { TxnKind.income => incomeColor(context), TxnKind.expense => expenseColor(context), TxnKind.transfer => Theme.of(context).colorScheme.onSurface };
@@ -274,12 +249,12 @@ class _AddSheetState extends State<_AddSheet> {
                         selected: kind == _kind,
                         button: true,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(16),
                           onTap: () => setState(() => _kind = kind),
                           child: Container(
                             height: 40,
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(color: kind == _kind ? scheme.secondaryContainer : null, borderRadius: BorderRadius.circular(20)),
+                            decoration: BoxDecoration(color: kind == _kind ? scheme.secondaryContainer : null, borderRadius: BorderRadius.circular(16)),
                             child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                           ),
                         ),
@@ -288,7 +263,7 @@ class _AddSheetState extends State<_AddSheet> {
                 ]),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Row(children: [
                   IconButton(tooltip: 'Previous day', onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left_rounded)),
                   Expanded(child: Center(child: TextButton.icon(style: plain, onPressed: _pickDate, icon: const Icon(Icons.calendar_today_rounded, size: 18), label: Text(dayText(_date))))),
@@ -325,28 +300,30 @@ class _AddSheetState extends State<_AddSheet> {
               else ...[
                 _ChipRow(
                   key: ValueKey(_kind),
-                  height: 48,
+                  height: 32,
                   selected: categories.indexWhere((c) => c.name == _category),
                   children: [
                     for (final c in categories)
-                      _chip(c.name, IconTile(c.icon, c.color, size: 28, round: true), c.color, c.name == _category, () => setState(() {
+                      _chip(c.name, IconTile(c.icon, c.color, size: 24, round: true), c.color, c.name == _category, () => setState(() {
                             if (c.name != _category) _sub = '';
                             _category = c.name;
                           })),
                   ],
                 ),
-                if (category.subs.isNotEmpty)
+                if (category != null && category.subs.isNotEmpty) ...[
+                  const SizedBox(height: 9),
                   _ChipRow(
                     key: ValueKey('$_kind/$_category'),
-                    height: 40,
+                    height: 32,
                     selected: category.subs.indexOf(_sub),
                     children: [
                       for (final sub in category.subs)
-                        _chip(sub, IconTile(category.iconFor(sub), category.colorFor(sub), size: 20, round: true), category.colorFor(sub), sub == _sub, () => setState(() => _sub = sub == _sub ? '' : sub),
-                            height: 28, ink: sub == _sub ? null : muted),
+                        _chip(sub, IconTile(category.iconFor(sub), category.colorFor(sub), size: 24, round: true), category.colorFor(sub), sub == _sub, () => setState(() => _sub = sub == _sub ? '' : sub)),
                     ],
                   ),
+                ],
               ],
+              const SizedBox(height: 9),
               if (_error != null) Semantics(liveRegion: true, child: Text(_error!, style: TextStyle(color: expenseColor(context)))),
             ]),
           ),

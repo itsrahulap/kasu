@@ -106,6 +106,21 @@ class PeriodHeader extends StatelessWidget {
       );
 }
 
+typedef _Look = (String, IconData, Color);
+
+_Look _kindLook(BuildContext context, TxnKind kind) => switch (kind) {
+      TxnKind.income => ('Income', Icons.arrow_upward_rounded, incomeColor(context)),
+      TxnKind.expense => ('Expense', Icons.arrow_downward_rounded, expenseColor(context)),
+      TxnKind.transfer => ('Transfer', Icons.swap_horiz_rounded, appColors[5]),
+    };
+
+_Look _accountLook(Account a) => (a.label, iconOfAccount(a), colorOfAccount(a));
+
+_Look _categoryLook(String name) {
+  final c = categoryOf(name);
+  return (name, c.icon, c.color);
+}
+
 Future<void> showFilters(BuildContext context, ValueNotifier<TxFilter> filter) => showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -129,9 +144,13 @@ class _FilterSheetState extends State<_FilterSheet> {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    Widget chips<T>(Set<T> set, List<(T, String)> options) => Wrap(spacing: 8, children: [
-          for (final (value, name) in options)
-            FilterChip(label: Text(name), selected: set.contains(value), onSelected: (on) => setState(() => on ? set.add(value) : set.remove(value))),
+    Widget chips<T>(Set<T> set, List<(T, _Look)> options) => Wrap(spacing: 6, runSpacing: 8, children: [
+          for (final (value, look) in options)
+            AppChip(look.$1,
+                leading: IconTile(look.$2, look.$3, size: 24, round: true),
+                color: look.$3,
+                selected: set.contains(value),
+                onTap: () => setState(() => set.contains(value) ? set.remove(value) : set.add(value))),
         ]);
     const heading = TextStyle(fontSize: 14, fontWeight: FontWeight.w500, height: 3);
     return SafeArea(
@@ -141,11 +160,11 @@ class _FilterSheetState extends State<_FilterSheet> {
           Flexible(
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                chips(_kinds, const [(TxnKind.income, 'Income'), (TxnKind.expense, 'Expense'), (TxnKind.transfer, 'Transfer')]),
+                chips(_kinds, [for (final k in TxnKind.values) (k, _kindLook(context, k))]),
                 const Text('Accounts', style: heading),
-                chips(_accounts, [for (final a in store.accounts) (a.id, a.label)]),
+                chips(_accounts, [for (final a in store.accounts) (a.id, _accountLook(a))]),
                 const Text('Categories', style: heading),
-                chips(_categories, [for (final name in {for (final c in [...expenseCategories, ...incomeCategories]) c.name}) (name, name)]),
+                chips(_categories, [for (final name in {for (final c in [...expenseCategories, ...incomeCategories]) c.name}) (name, _categoryLook(name))]),
               ]),
             ),
           ),
@@ -170,15 +189,22 @@ class FilterChipRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final f = filter.value;
-    final chips = <(String, TxFilter)>[
-      for (final k in f.kinds) (k.name, TxFilter(kinds: {...f.kinds}..remove(k), accounts: f.accounts, categories: f.categories)),
-      for (final c in f.categories) (c, TxFilter(kinds: f.kinds, accounts: f.accounts, categories: {...f.categories}..remove(c))),
-      for (final a in f.accounts) (store.account(a)?.label ?? '?', TxFilter(kinds: f.kinds, accounts: {...f.accounts}..remove(a), categories: f.categories)),
+    final chips = <(_Look, TxFilter)>[
+      for (final k in f.kinds) (_kindLook(context, k), TxFilter(kinds: {...f.kinds}..remove(k), accounts: f.accounts, categories: f.categories)),
+      for (final c in f.categories) (_categoryLook(c), TxFilter(kinds: f.kinds, accounts: f.accounts, categories: {...f.categories}..remove(c))),
+      for (final id in f.accounts)
+        if (store.account(id) case final a?) (_accountLook(a), TxFilter(kinds: f.kinds, accounts: {...f.accounts}..remove(id), categories: f.categories)),
     ];
     if (chips.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Wrap(spacing: 8, children: [for (final (name, without) in chips) InputChip(label: Text(name), onDeleted: () => filter.value = without)]),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final (look, without) in chips)
+            AppChip(look.$1, leading: IconTile(look.$2, look.$3, size: 24, round: true), color: look.$3, selected: true, removable: true, onTap: () => filter.value = without),
+        ]),
+      ),
     );
   }
 }
