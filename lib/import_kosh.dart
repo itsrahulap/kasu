@@ -70,6 +70,7 @@ KoshData readKosh(String source) {
           period: unit == 'One time' ? Period.once : Period.values.byName(unit.toLowerCase()),
           every: (b['periodCount'] as int?) ?? 1,
           start: DateTime.tryParse((b['start'] as String?) ?? ''),
+          end: DateTime.tryParse((b['end'] as String?) ?? ''),
           accounts: {for (final id in (b['accountIds'] as List?) ?? const []) ?accounts[id]?.id},
           categories: names));
     }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../kosh.dart';
 import '../ledger.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'add_txn.dart';
 
 IconData accountIcon(AccountType type) => switch (type) {
       AccountType.bank => appIcons[15],
@@ -20,6 +22,72 @@ Color accountColor(AccountType type) => switch (type) {
 IconData iconOfAccount(Account a) => a.icon == null ? accountIcon(a.type) : appIcons[a.icon!];
 
 Color colorOfAccount(Account a) => a.color == null ? accountColor(a.type) : appColors[a.color!];
+
+final _sheetPeriod = PeriodState()..range = Range.all;
+
+Future<void> showAccountSheet(BuildContext context, String id) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) {
+        final store = StoreScope.of(sheet);
+        final a = store.account(id);
+        if (a == null) return const SizedBox.shrink();
+        final used = -balanceOf(a, store.txns).clamp(-1 << 52, 0);
+        void jump(ValueNotifier<TxFilter> filter, int tab) {
+          filter.value = TxFilter(accounts: {id});
+          shellTab.value = tab;
+          Navigator.of(context).popUntil((r) => r.isFirst);
+        }
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(sheet), icon: const Icon(Icons.close_rounded)),
+                IconButton(
+                    tooltip: 'Edit',
+                    onPressed: () {
+                      Navigator.pop(sheet);
+                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _AccountForm(a)));
+                    },
+                    icon: const Icon(Icons.edit_rounded)),
+              ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Row(children: [
+                  IconTile(iconOfAccount(a), colorOfAccount(a), size: 42),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22))),
+                ]),
+              ),
+              if (a.type == AccountType.card && a.limit > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [const Expanded(child: Text('Available balance')), Text(money(a.limit - used))]),
+                    const SizedBox(height: 6),
+                    LinearProgressIndicator(value: (used / a.limit).clamp(0.0, 1.0), minHeight: 8, color: incomeColor(sheet), borderRadius: BorderRadius.circular(4)),
+                    const SizedBox(height: 6),
+                    Text('Credit used: ${money(used)} of ${money(a.limit)}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+                  ]),
+                ),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 8, 0), child: BalanceHistory(accounts: [a], period: _sheetPeriod)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  IconButton(tooltip: 'Categories', onPressed: () => jump(categoriesFilter, 1), icon: const Icon(Icons.data_usage_rounded)),
+                  IconButton(tooltip: 'Analytics', onPressed: () => jump(analyticsFilter, 2), icon: const Icon(Icons.insert_chart_rounded)),
+                  IconButton(tooltip: 'Transactions', onPressed: () => jump(txFilter, 3), icon: const Icon(Icons.assignment_rounded)),
+                  IconButton.filledTonal(tooltip: 'New transaction', onPressed: () => showAddTxn(sheet, accountId: id), icon: const Icon(Icons.add_rounded)),
+                ]),
+              ),
+            ]),
+          ),
+        );
+      },
+    );
 
 class AccountsScreen extends StatelessWidget {
   const AccountsScreen({super.key});
@@ -38,7 +106,7 @@ class AccountsScreen extends StatelessWidget {
             leading: IconTile(iconOfAccount(a), colorOfAccount(a), size: 44),
             title: Text(a.name),
             subtitle: Text(money(balanceOf(a, txns)), style: TextStyle(color: balanceOf(a, txns) < 0 ? expenseColor(context) : null)),
-            onTap: () => edit(a),
+            onTap: () => showAccountSheet(context, a.id),
           ),
       ]),
     );
@@ -68,7 +136,7 @@ class _AccountFormState extends State<_AccountForm> {
   var _loaded = false;
 
   static int _defaultIcon(AccountType type) => appIcons.indexOf(accountIcon(type));
-  static int _defaultColor(AccountType type) => switch (type) { AccountType.bank => 6, AccountType.cash => 7, AccountType.card => 1 };
+  static int _defaultColor(AccountType type) => appColors.indexOf(accountColor(type));
 
   @override
   void didChangeDependencies() {

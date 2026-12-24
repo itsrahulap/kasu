@@ -180,7 +180,7 @@ class Store extends ChangeNotifier {
           if (entry.split('/') case [final category, final sub]) _entry(change(category, sub)) else change(entry, '').$1
       };
       if (next.length == b.categories.length && next.containsAll(b.categories)) continue;
-      await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, accounts: b.accounts, categories: next));
+      await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, end: b.end, accounts: b.accounts, categories: next));
     }
   }
 
@@ -276,8 +276,79 @@ class Store extends ChangeNotifier {
       for (final same in _budgets.values.where((x) => x.name == b.name && x.id != b.id).toList()) {
         await deleteBudget(same.id);
       }
-      await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, accounts: {for (final a in b.accounts) ?ids[a]}, categories: b.categories));
+      await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, end: b.end, accounts: {for (final a in b.accounts) ?ids[a]}, categories: b.categories));
     }
+    return added;
+  }
+
+  String exportBackup() => jsonEncode({
+        'format': 'hisab-backup',
+        'version': 1,
+        'accounts': [for (final a in _accounts.values) a.toJson()],
+        'txns': [for (final t in _txns.values) t.toJson()],
+        'bills': [for (final b in _bills.values) b.toJson()],
+        'budgets': [for (final b in _budgets.values) b.toJson()],
+        'categories': {'expense': [for (final c in expenseCategories) c.toJson()], 'income': [for (final c in incomeCategories) c.toJson()]},
+        'home': {'order': homeOrder, 'hidden': [...homeHidden], 'accounts': [...balanceAccounts]},
+        'theme': themeMode.name,
+      });
+
+  Future<int> importBackup(String source) async {
+    final List<Account> accounts;
+    final List<Txn> txns;
+    final List<Bill> bills;
+    final List<Budget> budgets;
+    final List<Category> expense, income;
+    final List<String> order, hidden, shown;
+    final ThemeMode theme;
+    try {
+      final j = jsonDecode(source) as Map<String, Object?>;
+      if (j['format'] != 'hisab-backup' || j['version'] != 1) throw const FormatException('This backup is from a different app or version');
+      List<T> read<T>(Object? list, T Function(Map<String, Object?>) parse) => [for (final e in list as List) parse(e as Map<String, Object?>)];
+      accounts = read(j['accounts'], Account.fromJson);
+      txns = read(j['txns'], Txn.fromJson);
+      bills = read(j['bills'], Bill.fromJson);
+      budgets = read(j['budgets'], Budget.fromJson);
+      final categories = j['categories'] as Map<String, Object?>;
+      expense = read(categories['expense'], Category.fromJson);
+      income = read(categories['income'], Category.fromJson);
+      final home = j['home'] as Map<String, Object?>;
+      order = (home['order'] as List).cast<String>().toList();
+      hidden = (home['hidden'] as List).cast<String>().toList();
+      shown = (home['accounts'] as List).cast<String>().toList();
+      theme = ThemeMode.values.byName(j['theme'] as String);
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException('This backup is damaged');
+    }
+    final added = txns.where((t) => !_txns.containsKey(t.id)).length;
+    final ids = {for (final a in accounts) a.id}, names = {for (final a in accounts) a.name};
+    for (final a in _accounts.values.where((a) => !ids.contains(a.id) && names.contains(a.name)).toList()) {
+      await deleteAccount(a.id);
+    }
+    final batch = _db?.batch();
+    void put(String kind, String id, Map<String, Object?> json) =>
+        batch?.insert('records', {'kind': kind, 'id': id, 'json': jsonEncode(json)}, conflictAlgorithm: ConflictAlgorithm.replace);
+    for (final a in accounts) {
+      put('account', (_accounts[a.id] = a).id, a.toJson());
+    }
+    for (final t in txns) {
+      put('txn', (_txns[t.id] = t).id, t.toJson());
+    }
+    for (final b in bills) {
+      put('bill', (_bills[b.id] = b).id, b.toJson());
+    }
+    for (final b in budgets) {
+      put('budget', (_budgets[b.id] = b).id, b.toJson());
+    }
+    await batch?.commit(noResult: true);
+    expenseCategories = expense;
+    incomeCategories = income;
+    _addCategoriesOf(_txns.values);
+    await _saveCategories();
+    await saveHome(order: order, hidden: hidden.toSet(), accounts: shown.toSet());
+    await setTheme(theme);
     return added;
   }
 

@@ -96,16 +96,17 @@ const appIcons = [
 enum Period { day, week, month, year, once }
 
 class Budget {
-  Budget({String? id, required this.name, required this.limit, this.icon = 35, this.color = 0, this.period = Period.month, this.every = 1, DateTime? start, this.accounts = const {}, this.categories = const {}})
+  Budget({String? id, required this.name, required this.limit, this.icon = 35, this.color = 0, this.period = Period.month, this.every = 1, DateTime? start, this.end, this.accounts = const {}, this.categories = const {}})
       : id = id ?? newId(),
         start = start ?? DateTime(DateTime.now().year, DateTime.now().month);
   final String id, name;
   final int limit, icon, color, every;
   final Period period;
   final DateTime start;
+  final DateTime? end;
   final Set<String> accounts, categories;
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name, 'limit': limit, 'icon': icon, 'color': color, 'period': period.name, 'every': every, 'start': _day(start), 'accounts': [...accounts], 'categories': [...categories]};
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'limit': limit, 'icon': icon, 'color': color, 'period': period.name, 'every': every, 'start': _day(start), 'end': end == null ? null : _day(end!), 'accounts': [...accounts], 'categories': [...categories]};
   factory Budget.fromJson(Map<String, Object?> j) {
     final limit = j['limit'] as int;
     if (j['name'] == null) {
@@ -115,7 +116,7 @@ class Budget {
     }
     return Budget(
         id: j['id'] as String, name: j['name'] as String, limit: limit, icon: j['icon'] as int, color: j['color'] as int,
-        period: Period.values.byName(j['period'] as String), every: j['every'] as int, start: _date(j['start']),
+        period: Period.values.byName(j['period'] as String), every: j['every'] as int, start: _date(j['start']), end: j['end'] == null ? null : _date(j['end']),
         accounts: {...(j['accounts'] as List).cast<String>()}, categories: {...(j['categories'] as List).cast<String>()});
   }
 }

@@ -11,7 +11,6 @@ import 'add_txn.dart';
 import 'edit_categories.dart';
 
 final _period = PeriodState();
-final _filter = ValueNotifier<TxFilter>(const TxFilter());
 var _income = false;
 
 Category categoryNamed(TxnKind kind, String name) {
@@ -97,7 +96,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final all = StoreScope.of(context).txns;
     final span = _period.span(all);
-    final txns = all.where((t) => span.contains(t.date) && _filter.value.matches(t)).toList();
+    final txns = all.where((t) => span.contains(t.date) && categoriesFilter.value.matches(t)).toList();
     final income = sumOf(txns, TxnKind.income), expense = sumOf(txns, TxnKind.expense);
     final kind = _income ? TxnKind.income : TxnKind.expense;
     final totals = byCategory(txns, kind);
@@ -108,10 +107,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       TabBarTitle('Categories',
           action: IconButton(tooltip: 'Edit categories', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const EditCategoriesScreen())), icon: const Icon(Icons.edit_rounded))),
       PeriodHeader(state: _period, span: span, onChanged: () => setState(() {}), onFilter: () async {
-        await showFilters(context, _filter);
+        await showFilters(context, categoriesFilter);
         if (mounted) setState(() {});
       }),
-      ListenableBuilder(listenable: _filter, builder: (_, _) => FilterChipRow(_filter)),
+      ListenableBuilder(listenable: categoriesFilter, builder: (_, _) => FilterChipRow(categoriesFilter)),
       Expanded(
         child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [
           _LabeledDonut(

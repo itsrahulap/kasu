@@ -110,6 +110,7 @@ class _BudgetFormState extends State<_BudgetForm> {
     if (!_form.currentState!.validate()) return;
     await StoreScope.of(context).saveBudget(Budget(
       id: widget.budget?.id,
+      end: widget.budget?.end,
       name: _name.text.trim(),
       limit: parseMoney(_limit.text)!,
       icon: _icon,

@@ -1,0 +1,25 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hisab/models.dart';
+import 'package:hisab/store.dart';
+
+void main() {
+  test('a backup restores into a fresh app once', () async {
+    final old = Store();
+    await old.saveAccount(Account(id: 'a', name: 'Cash', type: AccountType.cash, opening: 500));
+    await old.importAll(const [], [Txn(id: 't', kind: TxnKind.expense, amount: 100, date: DateTime(2026, 12, 1), accountId: 'a', category: 'Food')]);
+    await old.saveBudget(Budget(id: 'b', name: 'Trip', limit: 900, period: Period.once, end: DateTime(2030, 12, 31), categories: {'Food'}));
+
+    final store = Store();
+    await store.saveAccount(Account(name: 'Cash', type: AccountType.cash));
+    expect(await store.importBackup(old.exportBackup()), 1);
+    expect(await store.importBackup(old.exportBackup()), 0);
+    expect(store.accounts.single.opening, 500);
+    expect(store.budgets.single.end, DateTime(2030, 12, 31));
+  });
+
+  test('a damaged backup changes nothing', () async {
+    final store = Store();
+    await expectLater(store.importBackup('{"format":"hisab-backup","version":1,"accounts":[{}]}'), throwsFormatException);
+    expect(store.accounts, isEmpty);
+  });
+}

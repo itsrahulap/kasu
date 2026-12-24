@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'ledger.dart';
 import 'models.dart';
 import 'screens/accounts.dart';
 import 'screens/add_txn.dart';
@@ -10,6 +11,7 @@ import 'widgets.dart';
 
 final shellTab = ValueNotifier<int>(0);
 final txFilter = ValueNotifier<TxFilter>(const TxFilter());
+final categoriesFilter = ValueNotifier<TxFilter>(const TxFilter());
 final analyticsFilter = ValueNotifier<TxFilter>(const TxFilter());
 
 class TabBarTitle extends StatelessWidget {
@@ -339,4 +341,76 @@ class PeriodMenu extends StatelessWidget {
           PopupMenuItem(value: Range.all, child: Text('All time')),
         ],
       );
+}
+
+class BalanceHistory extends StatefulWidget {
+  const BalanceHistory({super.key, required this.accounts, required this.period});
+  final List<Account> accounts;
+  final PeriodState period;
+  @override
+  State<BalanceHistory> createState() => _BalanceHistoryState();
+}
+
+class _BalanceHistoryState extends State<BalanceHistory> {
+  @override
+  Widget build(BuildContext context) {
+    final txns = StoreScope.of(context).txns;
+    final period = widget.period;
+    final accounts = widget.accounts;
+    final today = dateOnly(DateTime.now());
+    final span = period.span(txns);
+    final last = span.last.isAfter(today) ? today : span.last;
+    final monthly = period.range == Range.year || period.range == Range.all;
+    final series = balanceSeries(accounts, txns, span.start, last, monthly: monthly);
+    final change = totalBalance(accounts, txns, upTo: span.last) - totalBalance(accounts, txns, upTo: addDays(span.start, -1));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(money(totalBalance(accounts, txns)), style: const TextStyle(fontSize: 22)),
+            Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: money(change, sign: true), style: TextStyle(color: change < 0 ? expenseColor(context) : incomeColor(context))),
+                  TextSpan(text: ' ${span.label}'),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+        IconButton(tooltip: 'Previous period', onPressed: period.canStep ? () => setState(() => period.offset--) : null, icon: const Icon(Icons.chevron_left_rounded)),
+        IconButton(tooltip: 'Next period', onPressed: period.canStep && period.offset < 0 ? () => setState(() => period.offset++) : null, icon: const Icon(Icons.chevron_right_rounded)),
+      ]),
+      const SizedBox(height: 8),
+      TrendChart(
+        height: 124,
+        series: [([for (final p in series) p.$2], chartColor)],
+        negative: expenseColor(context),
+        labels: axisDates([for (final p in series) p.$1], months: monthly),
+        pointLabel: (i) => '${dayText(series[i].$1)}  ${money(series[i].$2)}',
+      ),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (final (range, name) in const [(Range.week, 'Week'), (Range.month, 'Month'), (Range.year, 'Year'), (Range.all, 'All')])
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() {
+              period.range = range;
+              period.offset = 0;
+            }),
+            child: SizedBox(
+              height: 48,
+              child: Center(
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 48),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(color: period.range == range ? Theme.of(context).colorScheme.secondaryContainer : null, borderRadius: BorderRadius.circular(12)),
+                  child: Text(name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    ]);
+  }
 }

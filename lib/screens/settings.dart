@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../import_csv.dart';
 import '../import_kosh.dart';
@@ -21,7 +22,9 @@ Future<void> _importCsv(BuildContext context, Store store) async {
     if (file == null) return;
     final source = await file.readAsString();
     final int added;
-    if (source.trimLeft().startsWith('{')) {
+    if (source.contains('"hisab-backup"')) {
+      added = await store.importBackup(source);
+    } else if (source.trimLeft().startsWith('{')) {
       added = await store.importKosh(readKosh(source));
     } else {
       final data = readTrackWallet(source, store.accounts);
@@ -34,6 +37,19 @@ Future<void> _importCsv(BuildContext context, Store store) async {
     message = 'Could not import that file';
   }
   messenger.showSnackBar(SnackBar(content: Text(message)));
+}
+
+Future<void> _exportBackup(BuildContext context, Store store) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final day = DateTime.now().toIso8601String().substring(0, 10);
+  String? message;
+  try {
+    final saved = await const MethodChannel('hisab/files').invokeMethod<bool>('save', {'name': 'hisab-backup-$day.json', 'content': store.exportBackup()});
+    if (saved == true) message = 'Backup saved';
+  } catch (_) {
+    message = 'Could not save the backup';
+  }
+  if (message != null) messenger.showSnackBar(SnackBar(content: Text(message)));
 }
 
 class SettingsScreen extends StatelessWidget {
@@ -69,7 +85,8 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(12), children: [
         group([
           row(Icons.brightness_6, 'Theme', () => _pickTheme(context, store), _themes[store.themeMode]),
-          row(Icons.upload_file, 'Import data', () => _importCsv(context, store), 'Kosh backup or TrackWallet CSV'),
+          row(Icons.upload_file, 'Import data', () => _importCsv(context, store), 'Hisab or Kosh backup, or TrackWallet CSV'),
+          row(Icons.download_rounded, 'Export data', () => _exportBackup(context, store), 'Save a backup file'),
         ]),
         group([
           row(Icons.account_balance_wallet, 'Accounts', () => open(const AccountsScreen())),

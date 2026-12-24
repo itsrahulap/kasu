@@ -62,7 +62,7 @@ DateTime nextDue(Bill b) => dayInMonth(b.due.year, b.due.month + b.everyMonths, 
 
 ({DateTime from, DateTime to}) budgetWindow(Budget b, DateTime today) {
   final start = dateOnly(b.start), now = dateOnly(today);
-  if (b.period == Period.once) return (from: start, to: DateTime(9999));
+  if (b.period == Period.once) return (from: start, to: b.end == null ? DateTime(9999) : dateOnly(b.end!));
   if (b.period == Period.day || b.period == Period.week) {
     final length = b.every * (b.period == Period.week ? 7 : 1);
     final passed = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
