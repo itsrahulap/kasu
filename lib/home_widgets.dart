@@ -4,11 +4,16 @@ import 'package:flutter/services.dart';
 
 import 'ledger.dart';
 import 'models.dart';
+import 'screens/accounts.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 const widgetChannel = MethodChannel('hisab/widgets');
+
+int epochDay(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+
+String hex(Color color) => '#${color.toARGB32().toRadixString(16).substring(2)}';
 
 Map<String, String> widgetData(Store store, DateTime now) {
   final today = dateOnly(now), txns = store.txns;
@@ -27,11 +32,11 @@ Map<String, String> widgetData(Store store, DateTime now) {
     'dueTotal': money(dues.fold(0, (s, d) => s + d.status.billed)),
     for (final (i, d) in dues.take(3).indexed) ...{
       'dueName$i': d.card.numbered,
-      'dueWhen$i': d.status.dueDate.isBefore(today)
-          ? 'Overdue ${shortDate(d.status.dueDate)}'
-          : 'Due ${shortDate(d.status.dueDate)}',
+      'dueDate$i': 'Due ${shortDate(d.status.dueDate)}',
+      'dueOn$i': '${epochDay(d.status.dueDate)}',
+      'dueFrom$i': '${epochDay(d.status.statementDate)}',
       'dueAmount$i': money(d.status.billed),
-      'dueSoon$i': d.status.dueDate.difference(today).inDays <= 3 ? '1' : '0',
+      'dueColor$i': hex(colorOfAccount(d.card)),
     },
     'balance': money(totalBalance(accounts, txns, upTo: today)),
     'spark': balanceSeries(accounts, txns, DateTime(today.year, today.month, today.day - 29), today).map((p) => p.$2).join(','),
@@ -47,7 +52,8 @@ Map<String, String> widgetData(Store store, DateTime now) {
         'left$i': left < 0 ? '${money(-left)} over' : '${money(left)} left',
         'percent$i': '${percent.clamp(0, 999)}',
         'over$i': left < 0 ? '1' : '0',
-        'color$i': '#${budgetColor(percent).toARGB32().toRadixString(16).substring(2)}',
+        'color$i': hex(budgetColor(percent)),
+        'icon$i': '${appIcons[b.icon].codePoint}',
       };
     }(),
   };
