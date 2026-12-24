@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hisab/ledger.dart';
-import 'package:hisab/models.dart';
-import 'package:hisab/store.dart';
+import 'package:kasu/ledger.dart';
+import 'package:kasu/models.dart';
+import 'package:kasu/store.dart';
 
 Txn spend(String account, String category, String sub, int amount, DateTime date) =>
     Txn(kind: TxnKind.expense, amount: amount, date: date, accountId: account, category: category, sub: sub);

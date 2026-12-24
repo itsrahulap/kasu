@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hisab/period.dart';
+import 'package:kasu/period.dart';
 
 void main() {
   test('week starts on Sunday, all time starts at the first entry', () {

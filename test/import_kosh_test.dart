@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hisab/import_kosh.dart';
-import 'package:hisab/store.dart';
+import 'package:kasu/import_kosh.dart';
+import 'package:kasu/store.dart';
 
 void main() {
   final source = jsonEncode({

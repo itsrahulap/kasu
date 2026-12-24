@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hisab/models.dart';
-import 'package:hisab/store.dart';
+import 'package:kasu/models.dart';
+import 'package:kasu/store.dart';
 
 void main() {
   test('a backup restores into a fresh app once', () async {

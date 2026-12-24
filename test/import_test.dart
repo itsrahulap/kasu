@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hisab/import_csv.dart';
-import 'package:hisab/ledger.dart';
-import 'package:hisab/models.dart';
-import 'package:hisab/store.dart';
+import 'package:kasu/import_csv.dart';
+import 'package:kasu/ledger.dart';
+import 'package:kasu/models.dart';
+import 'package:kasu/store.dart';
 
 const csv = '''
 Date,Transaction,Account,Currency,Amount,Amount_INR,Category,Subcategory,Note

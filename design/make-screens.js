@@ -376,7 +376,7 @@ for (const [mode, list] of Object.entries(themes)) {
   for (const [f, , content] of list) fs.writeFileSync(`${__dirname}/${mode}/${f}.svg`, content);
 }
 fs.writeFileSync(`${__dirname}/index.html`,
-  `<!doctype html><meta charset="utf-8"><title>Hisab screens</title><style>body{background:#888;color:#111;font:14px sans-serif;padding:24px}section{display:flex;flex-wrap:wrap;gap:24px}figure{margin:0;width:300px}img{width:100%}</style>` +
+  `<!doctype html><meta charset="utf-8"><title>Kasu screens</title><style>body{background:#888;color:#111;font:14px sans-serif;padding:24px}section{display:flex;flex-wrap:wrap;gap:24px}figure{margin:0;width:300px}img{width:100%}</style>` +
   Object.entries(themes).map(([mode, list]) => `<h1>${mode === 'light' ? 'White' : 'Black'}</h1><section>` +
     list.map(([f, name]) => `<figure><img src="${mode}/${f}.svg" alt="${name}, ${mode}"><figcaption>${f.slice(0, 2)}. ${name}</figcaption></figure>`).join('') + '</section>').join(''));
 

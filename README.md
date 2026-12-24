@@ -1,4 +1,4 @@
-# Hisab
+# Kasu
 
 An offline Android app, built with Flutter, to track expenses, cash, salary, credit cards and bills. Data stays on the phone. Amounts are in rupees.
 

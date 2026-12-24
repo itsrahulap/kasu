@@ -12,11 +12,11 @@ import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(HisabApp(store: await Store.open()));
+  runApp(KasuApp(store: await Store.open()));
 }
 
-class HisabApp extends StatelessWidget {
-  const HisabApp({super.key, required this.store});
+class KasuApp extends StatelessWidget {
+  const KasuApp({super.key, required this.store});
   final Store store;
   @override
   Widget build(BuildContext context) => StoreScope(
@@ -24,7 +24,7 @@ class HisabApp extends StatelessWidget {
         child: ListenableBuilder(
           listenable: store,
           builder: (context, _) => MaterialApp(
-            title: 'Hisab',
+            title: 'Kasu',
             debugShowCheckedModeBanner: false,
             theme: appTheme(Brightness.light),
             darkTheme: appTheme(Brightness.dark),

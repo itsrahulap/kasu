@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hisab/ledger.dart';
-import 'package:hisab/models.dart';
-import 'package:hisab/store.dart';
-import 'package:hisab/widgets.dart';
+import 'package:kasu/ledger.dart';
+import 'package:kasu/models.dart';
+import 'package:kasu/store.dart';
+import 'package:kasu/widgets.dart';
 
 void main() {
   final bank = Account(id: 'b', name: 'Bank', type: AccountType.bank, opening: 1000000);

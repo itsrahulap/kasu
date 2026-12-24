@@ -1,4 +1,4 @@
-# Hisab (working name): design for review
+# Kasu (working name): design for review
 
 Status: **approved, first build done**. Not yet built: templates, repeat entries, calendar view, filters, category editing, reminders, app lock, backup and CSV, automatic capture.
 

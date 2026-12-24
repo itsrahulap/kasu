@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hisab/screens/add_txn.dart';
+import 'package:kasu/screens/add_txn.dart';
 
 void main() {
   test('keypad calculator', () {

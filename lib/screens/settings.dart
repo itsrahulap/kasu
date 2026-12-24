@@ -44,7 +44,7 @@ Future<void> _exportBackup(BuildContext context, Store store) async {
   final day = DateTime.now().toIso8601String().substring(0, 10);
   String? message;
   try {
-    final saved = await const MethodChannel('hisab/files').invokeMethod<bool>('save', {'name': 'hisab-backup-$day.json', 'content': store.exportBackup()});
+    final saved = await const MethodChannel('hisab/files').invokeMethod<bool>('save', {'name': 'kasu-backup-$day.json', 'content': store.exportBackup()});
     if (saved == true) message = 'Backup saved';
   } catch (_) {
     message = 'Could not save the backup';
@@ -85,7 +85,7 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(12), children: [
         group([
           row(Icons.brightness_6, 'Theme', () => _pickTheme(context, store), _themes[store.themeMode]),
-          row(Icons.upload_file, 'Import data', () => _importCsv(context, store), 'Hisab or Kosh backup, or TrackWallet CSV'),
+          row(Icons.upload_file, 'Import data', () => _importCsv(context, store), 'Kasu or Kosh backup, or TrackWallet CSV'),
           row(Icons.download_rounded, 'Export data', () => _exportBackup(context, store), 'Save a backup file'),
         ]),
         group([
