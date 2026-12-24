@@ -87,6 +87,7 @@ ThemeData appTheme(Brightness brightness) {
   final scheme = dark ? _dark : _light;
   return ThemeData(
     useMaterial3: true,
+    tabBarTheme: TabBarThemeData(labelColor: scheme.onSurface, unselectedLabelColor: scheme.onSurfaceVariant, indicatorColor: scheme.onSurface, dividerColor: scheme.outlineVariant),
     navigationBarTheme: NavigationBarThemeData(backgroundColor: scheme.surfaceContainer, indicatorColor: scheme.secondaryContainer),
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
