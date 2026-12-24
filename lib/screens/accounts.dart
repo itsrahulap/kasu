@@ -25,7 +25,7 @@ Color colorOfAccount(Account a) => a.color == null ? accountColor(a.type) : appC
 
 final _sheetPeriod = PeriodState()..range = Range.all;
 
-Future<void> newAccount(BuildContext context) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const _AccountForm(null)));
+Future<void> newAccount(BuildContext context) => Navigator.push(context, MaterialPageRoute<void>(settings: const RouteSettings(name: 'form'), builder: (_) => const _AccountForm(null)));
 
 Future<void> showAccountSheet(BuildContext context, String id) => showModalBottomSheet<void>(
       context: context,
@@ -52,7 +52,7 @@ Future<void> showAccountSheet(BuildContext context, String id) => showModalBotto
                     tooltip: 'Edit',
                     onPressed: () {
                       Navigator.pop(sheet);
-                      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _AccountForm(a)));
+                      Navigator.push(context, MaterialPageRoute<void>(settings: const RouteSettings(name: 'form'), builder: (_) => _AccountForm(a)));
                     },
                     icon: const Icon(Icons.edit_rounded)),
               ]),
@@ -99,7 +99,7 @@ class AccountsScreen extends StatelessWidget {
     final store = StoreScope.of(context);
     final txns = store.txns;
     final accounts = store.accounts;
-    void edit([Account? a]) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _AccountForm(a)));
+    void edit([Account? a]) => Navigator.push(context, MaterialPageRoute<void>(settings: const RouteSettings(name: 'form'), builder: (_) => _AccountForm(a)));
     return Scaffold(
       appBar: AppBar(title: const Text('Accounts'), actions: [IconButton(tooltip: 'New account', onPressed: edit, icon: const Icon(Icons.add))]),
       body: ReorderableListView.builder(
@@ -184,7 +184,8 @@ class _AccountFormState extends State<_AccountForm> {
     _saving = true;
     final card = _type == AccountType.card;
     final entered = _signed(_balance.text)!;
-    await StoreScope.of(context).saveAccount(Account(
+    final store = StoreScope.of(context);
+    _saving = await trySave(context, () => store.saveAccount(Account(
       id: widget.account?.id,
       name: _name.text.trim(),
       type: _type,
@@ -196,8 +197,8 @@ class _AccountFormState extends State<_AccountForm> {
       shortName: _short.text.trim(),
       icon: _customIcon ? _icon : null,
       color: _customIcon ? _color : null,
-    ));
-    if (mounted) Navigator.pop(context);
+    )));
+    if (_saving && mounted) Navigator.pop(context);
   }
 
   Future<void> _delete() async {
@@ -214,10 +215,6 @@ class _AccountFormState extends State<_AccountForm> {
     final deleted = await store.deleteAccount(widget.account!.id);
     if (!mounted) return;
     if (deleted) {
-      for (final filter in [txFilter, categoriesFilter, analyticsFilter]) {
-        final f = filter.value;
-        filter.value = TxFilter(kinds: f.kinds, accounts: {...f.accounts}..remove(widget.account!.id), categories: f.categories);
-      }
       Navigator.pop(context);
     } else {
       messenger.showSnackBar(const SnackBar(content: Text('This account has transactions, bills or budgets. Remove those first.')));

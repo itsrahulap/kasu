@@ -153,6 +153,17 @@ class AppChip extends StatelessWidget {
 
 double scaled(BuildContext context, double height) => height * math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
 
+Future<bool> trySave(BuildContext context, Future<void> Function() save) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await save();
+    return true;
+  } catch (_) {
+    messenger.showSnackBar(const SnackBar(content: Text('Could not save. Try again.')));
+    return false;
+  }
+}
+
 class SectionCard extends StatelessWidget {
   const SectionCard({super.key, this.title, this.subtitle, this.trailing, this.onTap, this.children = const []});
   final String? title, subtitle;

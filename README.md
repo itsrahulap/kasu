@@ -54,12 +54,14 @@ Needs Flutter 3.50 or newer, JDK 17 and the Android SDK.
 flutter pub get
 flutter test
 flutter run
-flutter build apk --release
+flutter build apk --release --split-per-abi --obfuscate --split-debug-info=symbols
 ```
 
-The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. It is signed with the debug key, so it is for personal installs only. Keep a copy of `~/.android/debug.keystore`: an APK signed with a different key cannot update the installed app.
+Install `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` on most phones. It is signed with the debug key, so it is for personal installs only. Keep a copy of `~/.android/debug.keystore`: an APK signed with a different key cannot update the installed app.
 
-Do not build with `--split-per-abi`. Split APKs get higher version codes, so a later universal build would count as a downgrade. Raise the number after `+` in `pubspec.yaml` for each release.
+Keep the `symbols/` folder of each release. Without it that build's crash reports cannot be read with `flutter symbolize`.
+
+Every kind of build uses the number after `+` in `pubspec.yaml` as its version code. Raise it for each release and never lower it.
 
 ## More
 

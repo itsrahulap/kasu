@@ -6,6 +6,7 @@ import 'ledger.dart';
 import 'models.dart';
 import 'screens/accounts.dart';
 import 'screens/add_txn.dart';
+import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -13,6 +14,15 @@ final shellTab = ValueNotifier<int>(0);
 final txFilter = ValueNotifier<TxFilter>(const TxFilter());
 final categoriesFilter = ValueNotifier<TxFilter>(const TxFilter());
 final analyticsFilter = ValueNotifier<TxFilter>(const TxFilter());
+
+void pruneFilters(Store store) {
+  final names = {for (final c in [...expenseCategories, ...incomeCategories]) c.name};
+  for (final filter in [txFilter, categoriesFilter, analyticsFilter]) {
+    final f = filter.value;
+    if (f.accounts.every((id) => store.account(id) != null) && f.categories.every(names.contains)) continue;
+    filter.value = TxFilter(kinds: f.kinds, accounts: f.accounts.where((id) => store.account(id) != null).toSet(), categories: f.categories.where(names.contains).toSet());
+  }
+}
 
 class TabBarTitle extends StatelessWidget {
   const TabBarTitle(this.title, {super.key, this.action});
@@ -219,9 +229,9 @@ class SummaryRow extends StatelessWidget {
       if (t.kind == TxnKind.income) income += t.amount;
       if (t.kind == TxnKind.expense) expense += t.amount;
     }
-    Widget cell(String text, Color color) => Expanded(child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: color)));
+    Widget cell(String text, Color color) => Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, style: TextStyle(fontSize: 12, color: color))));
     return SizedBox(
-      height: 26,
+      height: scaled(context, 26),
       child: Row(children: [
         cell(money(income), incomeColor(context)),
         cell(money(expense), expenseColor(context)),
@@ -324,7 +334,7 @@ class ShareRow extends StatelessWidget {
                 Row(children: [
                   pill(fill, color),
                   if (fill < 1000) ...[const SizedBox(width: 4), pill(1000 - fill, Theme.of(context).colorScheme.outlineVariant)],
-                  SizedBox(width: 40, child: Text(share > 0 && share < 0.01 ? '<1%' : '${(share * 100).toInt()}%', maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+                  SizedBox(width: scaled(context, 40), child: Text(share > 0 && share < 0.01 ? '<1%' : '${(share * 100).toInt()}%', maxLines: 1, softWrap: false, textAlign: TextAlign.end, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant))),
                 ]),
               ]),
             ),
@@ -455,18 +465,18 @@ class DayHeader extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: SizedBox(
-        height: 52,
+        height: scaled(context, 52),
         child: Padding(
           padding: const EdgeInsets.only(left: 24, right: 16),
           child: Row(children: [
-            SizedBox(width: 35, child: Text('${day.day}', style: const TextStyle(fontSize: 16))),
+            SizedBox(width: scaled(context, 35), child: Text('${day.day}', style: const TextStyle(fontSize: 16))),
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(weekdayNames[day.weekday - 1], style: const TextStyle(fontSize: 14)),
                 Text(monthLabel(day), style: TextStyle(fontSize: 12, color: muted)),
               ]),
             ),
-            Text('∑ ${money(net)}', style: TextStyle(fontSize: 12, color: net < 0 ? expenseColor(context) : incomeColor(context))),
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text('∑ ${money(net)}', style: TextStyle(fontSize: 12, color: net < 0 ? expenseColor(context) : incomeColor(context))))),
           ]),
         ),
       ),

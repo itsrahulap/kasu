@@ -1,7 +1,7 @@
 name: kasu
 description: Expense, cash, salary, card and bill tracker.
 publish_to: none
-version: 0.1.0+4002
+version: 0.1.0+8003
 
 environment:
   sdk: ^3.8.0

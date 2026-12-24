@@ -32,6 +32,7 @@ Future<void> main() async {
     ));
     return;
   }
+  store.addListener(() => pruneFilters(store));
   syncHomeWidgets(store);
   runApp(KasuApp(store: store));
 }
@@ -65,7 +66,6 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   static const _screens = [HomeScreen(), CategoriesScreen(), AnalyticsScreen(), TransactionsScreen()];
   late final AppLifecycleListener _lifecycle;
-  var _budgetsOpen = false, _cardsOpen = false;
 
   @override
   void initState() {
@@ -92,19 +92,17 @@ class _ShellState extends State<Shell> {
     }
     if (!mounted) return;
     if (action == 'home') {
-      Navigator.popUntil(context, (route) => route.isFirst || route is PopupRoute);
+      Navigator.popUntil(context, (route) => route.isFirst || route is PopupRoute || route.settings.name == 'form');
       shellTab.value = 0;
     }
-    if (action == 'budgets' && !_budgetsOpen) {
-      _budgetsOpen = true;
-      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BudgetsScreen()));
-      _budgetsOpen = false;
-    }
-    if (action == 'cards' && !_cardsOpen && mounted) {
-      _cardsOpen = true;
-      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const CardsScreen()));
-      _cardsOpen = false;
-    }
+    final screen = switch (action) { 'budgets' => const BudgetsScreen(), 'cards' => const CardsScreen(), _ => null };
+    if (screen == null) return;
+    var onTop = false;
+    Navigator.popUntil(context, (route) {
+      onTop = route.settings.name == action;
+      return true;
+    });
+    if (!onTop) await Navigator.push(context, MaterialPageRoute<void>(settings: RouteSettings(name: action), builder: (_) => screen));
   }
 
   @override

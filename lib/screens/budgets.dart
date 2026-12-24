@@ -9,7 +9,7 @@ import 'budget_detail.dart';
 
 const _periods = {Period.day: 'Day', Period.week: 'Week', Period.month: 'Month', Period.year: 'Year', Period.once: 'One time'};
 
-Future<void> editBudget(BuildContext context, [Budget? b]) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _BudgetForm(b)));
+Future<void> editBudget(BuildContext context, [Budget? b]) => Navigator.push(context, MaterialPageRoute<void>(settings: const RouteSettings(name: 'form'), builder: (_) => _BudgetForm(b)));
 
 class BudgetsScreen extends StatelessWidget {
   const BudgetsScreen({super.key});
@@ -105,7 +105,8 @@ class _BudgetFormState extends State<_BudgetForm> {
     }
     if (_saving) return;
     _saving = true;
-    await StoreScope.of(context).saveBudget(Budget(
+    final store = StoreScope.of(context);
+    _saving = await trySave(context, () => store.saveBudget(Budget(
       id: widget.budget?.id,
       end: _period == Period.once && _end != null && !_end!.isBefore(_start) ? _end : null,
       name: _name.text.trim(),
@@ -117,8 +118,8 @@ class _BudgetFormState extends State<_BudgetForm> {
       start: _start,
       accounts: _accounts,
       categories: _categories,
-    ));
-    if (mounted) Navigator.pop(context);
+    )));
+    if (_saving && mounted) Navigator.pop(context);
   }
 
   Future<void> _delete() async {

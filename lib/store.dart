@@ -41,6 +41,12 @@ class Store extends ChangeNotifier {
         onCreate: (db, _) => db.execute('CREATE TABLE records (kind TEXT, id TEXT, json TEXT, PRIMARY KEY (kind, id))'));
     final store = Store(db);
     final rows = await db.query('records');
+    store._apply(rows);
+    if (!rows.any((r) => r['kind'] == 'setting' && r['id'] == 'budgets')) await store.seedBudgets();
+    return store;
+  }
+
+  void _apply(List<Map<String, Object?>> rows) {
     for (final row in [...rows.where((r) => r['kind'] == 'categories'), ...rows.where((r) => r['kind'] != 'categories')]) {
       final j = jsonDecode(row['json'] as String) as Map<String, Object?>;
       final id = row['id'] as String;
@@ -50,27 +56,43 @@ class Store extends ChangeNotifier {
           expenseCategories = read('expense');
           incomeCategories = read('income');
         case 'account':
-          store._accounts[id] = Account.fromJson(j);
+          _accounts[id] = Account.fromJson(j);
         case 'txn':
-          store._txns[id] = Txn.fromJson(j);
+          _txns[id] = Txn.fromJson(j);
         case 'bill':
-          store._bills[id] = Bill.fromJson(j);
+          _bills[id] = Bill.fromJson(j);
         case 'budget':
-          store._budgets[id] = Budget.fromJson(j);
+          _budgets[id] = Budget.fromJson(j);
         case 'setting' when id == 'accounts':
-          store.accountOrder = (j['order'] as List).cast<String>();
+          accountOrder = (j['order'] as List).cast<String>();
         case 'setting' when id == 'widget':
-          store.widgetBudgets = (j['budgets'] as List).cast<String>();
+          widgetBudgets = (j['budgets'] as List).cast<String>();
         case 'setting' when id == 'theme':
-          store.themeMode = ThemeMode.values.byName(j['theme'] as String);
+          themeMode = ThemeMode.values.byName(j['theme'] as String);
         case 'setting' when id == 'home':
-          store.homeOrder = (j['order'] as List).cast<String>();
-          store.homeHidden = (j['hidden'] as List).cast<String>().toSet();
-          store.balanceAccounts = (j['accounts'] as List).cast<String>().toSet();
+          homeOrder = (j['order'] as List).cast<String>();
+          homeHidden = (j['hidden'] as List).cast<String>().toSet();
+          balanceAccounts = (j['accounts'] as List).cast<String>().toSet();
       }
     }
-    if (!rows.any((r) => r['kind'] == 'setting' && r['id'] == 'budgets')) await store.seedBudgets();
-    return store;
+  }
+
+  Future<void> _reload() async {
+    final db = _db;
+    if (db == null) return;
+    final rows = await db.query('records');
+    final blank = Store();
+    for (final map in [_accounts, _txns, _bills, _budgets]) {
+      map.clear();
+    }
+    themeMode = blank.themeMode;
+    homeOrder = blank.homeOrder;
+    homeHidden = blank.homeHidden;
+    balanceAccounts = blank.balanceAccounts;
+    accountOrder = blank.accountOrder;
+    widgetBudgets = blank.widgetBudgets;
+    _apply(rows);
+    notifyListeners();
   }
 
   Future<void> seedBudgets() async {
@@ -96,42 +118,27 @@ class Store extends ChangeNotifier {
     notifyListeners();
     final row = {'kind': kind, 'id': id, 'json': jsonEncode(json)};
     if (_grouped) return _batch?.insert('records', row, conflictAlgorithm: ConflictAlgorithm.replace);
-    await _db?.insert('records', row, conflictAlgorithm: ConflictAlgorithm.replace);
+    try {
+      await _db?.insert('records', row, conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (_) {
+      await _reload();
+      rethrow;
+    }
   }
 
   Future<void> _remove(String kind, String id) async {
     notifyListeners();
     if (_grouped) return _batch?.delete('records', where: 'kind = ? AND id = ?', whereArgs: [kind, id]);
-    await _db?.delete('records', where: 'kind = ? AND id = ?', whereArgs: [kind, id]);
-  }
-
-  void Function() _snapshot() {
-    final accounts = {..._accounts}, txns = {..._txns}, bills = {..._bills}, budgets = {..._budgets};
-    final expense = [...expenseCategories], income = [...incomeCategories];
-    final order = homeOrder, hidden = homeHidden, shown = balanceAccounts, arranged = accountOrder, widgeted = widgetBudgets, theme = themeMode;
-    void restore<T>(Map<String, T> map, Map<String, T> from) => map
-      ..clear()
-      ..addAll(from);
-    return () {
-      restore(_accounts, accounts);
-      restore(_txns, txns);
-      restore(_bills, bills);
-      restore(_budgets, budgets);
-      expenseCategories = expense;
-      incomeCategories = income;
-      homeOrder = order;
-      homeHidden = hidden;
-      balanceAccounts = shown;
-      accountOrder = arranged;
-      widgetBudgets = widgeted;
-      themeMode = theme;
-      notifyListeners();
-    };
+    try {
+      await _db?.delete('records', where: 'kind = ? AND id = ?', whereArgs: [kind, id]);
+    } catch (_) {
+      await _reload();
+      rethrow;
+    }
   }
 
   Future<void> _atomically(Future<void> Function() work) async {
     if (_grouped) return work();
-    final undo = _snapshot();
     try {
       _batch = _db?.batch();
       _grouped = true;
@@ -143,7 +150,7 @@ class Store extends ChangeNotifier {
     } catch (_) {
       _batch = null;
       _grouped = false;
-      undo();
+      await _reload();
       rethrow;
     }
   }
@@ -325,7 +332,7 @@ class Store extends ChangeNotifier {
     return _remove('budget', id);
   }
 
-  Future<void> payBill(Bill b, {DateTime? on, int? amount}) async {
+  Future<void> payBill(Bill b, {DateTime? on, int? amount}) => _atomically(() async {
     final date = on ?? DateTime.now();
     await saveTxn(Txn(kind: TxnKind.expense, amount: amount ?? b.amount, date: date, accountId: b.accountId, category: 'Bills', note: b.name));
     if (b.everyMonths == 0) {
@@ -333,7 +340,7 @@ class Store extends ChangeNotifier {
     } else {
       await saveBill(Bill(id: b.id, name: b.name, amount: b.amount, due: nextDue(b), everyMonths: b.everyMonths, anchorDay: b.anchorDay, accountId: b.accountId, autopay: b.autopay, subscription: b.subscription));
     }
-  }
+  });
 
   Future<void> saveHome({List<String>? order, Set<String>? hidden, Set<String>? accounts}) {
     homeOrder = order ?? homeOrder;
@@ -372,6 +379,8 @@ class Store extends ChangeNotifier {
           await saveAccount(a);
         } else if (same == null && !_accountUsed(id)) {
           await saveAccount(Account(id: id, name: a.name, type: a.type, opening: a.opening, limit: old.limit, statementDay: old.statementDay, dueDay: old.dueDay, last4: a.last4, shortName: old.shortName, icon: a.icon, color: a.color));
+        } else if (same == null && old.opening == 0) {
+          await saveAccount(Account(id: id, name: old.name, type: old.type, opening: a.opening, limit: old.limit, statementDay: old.statementDay, dueDay: old.dueDay, last4: old.last4, shortName: old.shortName, icon: old.icon, color: old.color));
         }
       }
       String key(Txn t, String from) => '${t.kind.name}|${t.amount}|${t.date.millisecondsSinceEpoch ~/ 1000}|$from';
@@ -395,14 +404,15 @@ class Store extends ChangeNotifier {
       incomeCategories = _merged(data.income, incomeCategories);
       added = await importAll(const [], fresh);
       await _saveCategories();
+      final mine = [..._budgets.values];
       for (final b in data.budgets) {
-        final same = _budgets.values.where((x) => x.name == b.name).toList();
-        if (same.any((x) => !_untouched(x))) continue;
+        final held = mine.where((x) => x.id == b.id).firstOrNull;
+        final same = mine.where((x) => x.name == b.name).toList();
+        if ((held != null && !_untouched(held)) || same.any((x) => !_untouched(x))) continue;
         for (final x in same.where((x) => x.id != b.id)) {
           await deleteBudget(x.id);
         }
-        final held = _budgets[b.id];
-        await saveBudget(Budget(id: held == null || _untouched(held) ? b.id : newId(), name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, end: b.end, accounts: {for (final a in b.accounts) ?ids[a]}, categories: b.categories));
+        await saveBudget(Budget(id: b.id, name: b.name, limit: b.limit, icon: b.icon, color: b.color, period: b.period, every: b.every, start: b.start, end: b.end, accounts: {for (final a in b.accounts) ?ids[a]}, categories: b.categories));
       }
     });
     return added;

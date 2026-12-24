@@ -137,7 +137,7 @@ class SettingsScreen extends StatelessWidget {
           row(Icons.donut_large, 'Categories', () => open(const EditCategoriesScreen())),
           row(Icons.track_changes, 'Budgets', () => open(const BudgetsScreen())),
           row(Icons.widgets_rounded, 'Widget budgets', () => _pickWidgetBudgets(context, store),
-              store.widgetBudgets.isEmpty ? 'First 3' : [for (final id in store.widgetBudgets) ...store.budgets.where((b) => b.id == id).map((b) => b.name)].join(', ')),
+              !store.budgets.any((b) => store.widgetBudgets.contains(b.id)) ? 'First 3' : [for (final id in store.widgetBudgets) ...store.budgets.where((b) => b.id == id).map((b) => b.name)].join(', ')),
         ]),
         group([
           row(Icons.payments_rounded, 'Cash', () => open(const CashScreen())),

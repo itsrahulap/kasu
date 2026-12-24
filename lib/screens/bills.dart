@@ -11,7 +11,7 @@ final _billColor = appColors[4];
 const _repeats = {0: 'Once', 1: 'Monthly', 3: 'Quarterly', 12: 'Yearly'};
 
 void _edit(BuildContext context, [Bill? bill, bool subscription = false]) =>
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BillEditScreen(bill: bill, subscription: subscription)));
+    Navigator.push(context, MaterialPageRoute<void>(settings: const RouteSettings(name: 'form'), builder: (_) => BillEditScreen(bill: bill, subscription: subscription)));
 
 Future<void> _markPaid(BuildContext context, Store store, Bill bill) async {
   var text = (bill.amount / 100).toStringAsFixed(2);
@@ -50,8 +50,8 @@ Future<void> _markPaid(BuildContext context, Store store, Bill bill) async {
       ),
     ),
   );
-  if (amount == null) return;
-  await store.payBill(bill, amount: amount);
+  if (amount == null || !context.mounted) return;
+  await trySave(context, () => store.payBill(bill, amount: amount));
 }
 
 typedef _Due = ({String name, int amount, DateTime due, IconData icon, String note, VoidCallback onTap});
@@ -172,7 +172,6 @@ class _BillsScreenState extends State<BillsScreen> {
               color: _billColor,
               title: b.name,
               subtitle: ['Paid ${shortDate(b.paidOn!)}', store.account(b.accountId)?.label].nonNulls.join(' · '),
-              amount: money(b.amount),
               onTap: () => _edit(context, b),
             ),
         ]),
@@ -245,11 +244,13 @@ class _BillEditScreenState extends State<BillEditScreen> {
     _saving = true;
     final old = widget.bill;
     final sameDue = old != null && old.due == _due;
-    await store.saveBill(Bill(
-        id: old?.id, name: _name.trim(), amount: parseMoney(_amount)!, due: _due, everyMonths: _every,
-        anchorDay: sameDue ? old.anchorDay : _due.day, accountId: _account!, autopay: _autopay, subscription: _subscription,
-        paidOn: sameDue ? old.paidOn : null));
-    if (mounted) Navigator.pop(context);
+    final anchor = sameDue ? old.anchorDay : _due.day;
+    final due = sameDue && old.paidOn != null && _every > 0 ? nextDue(Bill(name: '', amount: 0, due: _due, everyMonths: _every, anchorDay: anchor, accountId: '')) : _due;
+    _saving = await trySave(context, () => store.saveBill(Bill(
+        id: old?.id, name: _name.trim(), amount: parseMoney(_amount)!, due: due, everyMonths: _every,
+        anchorDay: anchor, accountId: _account!, autopay: _autopay, subscription: _subscription,
+        paidOn: sameDue && _every == 0 ? old.paidOn : null)));
+    if (_saving && mounted) Navigator.pop(context);
   }
 
   Future<void> _unpay(Store store) async {

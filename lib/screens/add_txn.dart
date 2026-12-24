@@ -116,9 +116,11 @@ class _AddSheetState extends State<_AddSheet> {
       return;
     }
     _saving = true;
-    final known = !transfer && (_kind == TxnKind.income ? incomeCategories : expenseCategories).any((c) => c.name == _category);
-    final category = known ? _category! : 'Other';
-    await StoreScope.of(context).saveTxn(Txn(
+    final match = transfer ? null : (_kind == TxnKind.income ? incomeCategories : expenseCategories).where((c) => c.name == _category).firstOrNull;
+    final category = match?.name ?? 'Other';
+    final store = StoreScope.of(context);
+    try {
+      await store.saveTxn(Txn(
       id: widget.edit?.id,
       kind: _kind,
       amount: paise,
@@ -126,10 +128,15 @@ class _AddSheetState extends State<_AddSheet> {
       accountId: from!,
       toAccountId: transfer ? _to : null,
       category: category,
-      sub: known ? _sub : '',
+      sub: match != null && match.subs.contains(_sub) ? _sub : '',
       note: _note.text.trim(),
       salary: _kind == TxnKind.income && category == 'Salary',
-    ));
+      ));
+    } catch (_) {
+      _saving = false;
+      if (mounted) setState(() => _error = 'Could not save. Try again.');
+      return;
+    }
     if (mounted) Navigator.pop(context);
   }
 
