@@ -1,0 +1,51 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+import 'ledger.dart';
+import 'models.dart';
+import 'store.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+const widgetChannel = MethodChannel('hisab/widgets');
+
+Map<String, String> widgetData(Store store, DateTime now) {
+  final today = dateOnly(now), txns = store.txns;
+  final month = inMonth(txns, today).toList();
+  final accounts = store.accounts.where((a) => store.balanceAccounts.isEmpty || store.balanceAccounts.contains(a.id));
+  final budgets = store.budgets.take(3).toList();
+  return {
+    'balance': money(totalBalance(accounts, txns)),
+    'month': '${monthNames[today.month - 1]} ${today.year}',
+    'spent': money(sumOf(month, TxnKind.expense)),
+    'income': money(sumOf(month, TxnKind.income)),
+    'count': '${budgets.length}',
+    for (final (i, b) in budgets.indexed) ...() {
+      final spent = budgetSpent(b, txns, today), left = b.limit - spent;
+      final percent = b.limit > 0 ? spent * 100 ~/ b.limit : 0;
+      return {
+        'name$i': b.name,
+        'left$i': left < 0 ? '${money(-left)} over' : '${money(left)} left',
+        'percent$i': '$percent',
+        'color$i': '#${budgetColor(percent).toARGB32().toRadixString(16).substring(2)}',
+      };
+    }(),
+  };
+}
+
+void syncHomeWidgets(Store store) {
+  Timer? wait;
+  Future<void> push() async {
+    try {
+      await widgetChannel.invokeMethod<void>('update', widgetData(store, DateTime.now()));
+    } on PlatformException catch (_) {
+    } on MissingPluginException catch (_) {}
+  }
+
+  store.addListener(() {
+    wait?.cancel();
+    wait = Timer(const Duration(milliseconds: 300), push);
+  });
+  push();
+}

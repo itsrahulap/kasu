@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kasu/home_widgets.dart';
 import 'package:kasu/ledger.dart';
 import 'package:kasu/models.dart';
 import 'package:kasu/store.dart';
@@ -68,5 +69,14 @@ void main() {
     const c = Category('Food', 0, 1, ['Tea', 'Meals'], {'Tea': [20, 9]});
     final back = Category.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, Object?>);
     expect([back.subIcon('Tea'), back.subColor('Tea'), back.subIcon('Meals'), back.subColor('Meals')], [20, 9, 0, 1]);
+  });
+
+  test('widget data sums this month and reports overspent budgets', () async {
+    final store = Store();
+    await store.saveAccount(Account(id: 'a', name: 'a', type: AccountType.bank, opening: 1000));
+    await store.saveTxn(spend('a', 'Other', '', 700, DateTime(2026, 12, 3)));
+    await store.saveBudget(Budget(id: 'x', name: 'x', limit: 500, start: DateTime(2026, 12)));
+    final data = widgetData(store, DateTime(2026, 12, 4));
+    expect((data['balance'], data['spent'], data['count'], data['left0'], data['percent0']), ('3₹', '7₹', '1', '2₹ over', '140'));
   });
 }

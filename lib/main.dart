@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'home_widgets.dart';
 import 'kosh.dart';
+import 'models.dart';
 import 'screens/add_txn.dart';
 import 'screens/analytics.dart';
+import 'screens/budgets.dart';
 import 'screens/categories.dart';
 import 'screens/home.dart';
 import 'screens/transactions.dart';
@@ -12,7 +16,9 @@ import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(KasuApp(store: await Store.open()));
+  final store = await Store.open();
+  syncHomeWidgets(store);
+  runApp(KasuApp(store: store));
 }
 
 class KasuApp extends StatelessWidget {
@@ -43,6 +49,36 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   static const _screens = [HomeScreen(), CategoriesScreen(), AnalyticsScreen(), TransactionsScreen()];
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _fromWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fromWidget());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fromWidget() async {
+    final String? action;
+    try {
+      action = await widgetChannel.invokeMethod<String>('action');
+    } on MissingPluginException {
+      return;
+    }
+    if (!mounted) return;
+    switch (action) {
+      case 'expense' || 'income' || 'transfer':
+        await showAddTxn(context, kind: TxnKind.values.byName(action!));
+      case 'budgets':
+        await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BudgetsScreen()));
+    }
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
