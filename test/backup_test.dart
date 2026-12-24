@@ -23,4 +23,16 @@ void main() {
     await expectLater(store.importBackup('{"format":"hisab-backup","version":1,"accounts":[{}]}'), throwsFormatException);
     expect(store.accounts, isEmpty);
   });
+
+  test('account order can be changed and survives a backup', () async {
+    final store = Store();
+    for (final id in ['a', 'b', 'c']) {
+      await store.saveAccount(Account(id: id, name: id, type: AccountType.bank));
+    }
+    await store.moveAccount(2, 0);
+    expect([for (final a in store.accounts) a.id], ['c', 'a', 'b']);
+    final restored = Store();
+    await restored.importBackup(store.exportBackup());
+    expect([for (final a in restored.accounts) a.id], ['c', 'a', 'b']);
+  });
 }

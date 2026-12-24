@@ -24,6 +24,7 @@ class Store extends ChangeNotifier {
   List<String> homeOrder = ['balance', 'accounts', 'cashFlow', 'categories', 'budgets'];
   Set<String> homeHidden = {};
   Set<String> balanceAccounts = {};
+  List<String> accountOrder = [];
   List<Txn>? _sorted;
 
   @override
@@ -53,6 +54,8 @@ class Store extends ChangeNotifier {
           store._bills[id] = Bill.fromJson(j);
         case 'budget':
           store._budgets[id] = Budget.fromJson(j);
+        case 'setting' when id == 'accounts':
+          store.accountOrder = (j['order'] as List).cast<String>();
         case 'setting' when id == 'theme':
           store.themeMode = ThemeMode.values.byName(j['theme'] as String);
         case 'setting' when id == 'home':
@@ -74,7 +77,10 @@ class Store extends ChangeNotifier {
     await _put('setting', 'budgets', {});
   }
 
-  List<Account> get accounts => _accounts.values.toList();
+  List<Account> get accounts => [
+        for (final id in accountOrder) ?_accounts[id],
+        ..._accounts.values.where((a) => !accountOrder.contains(a.id)),
+      ];
   List<Txn> get txns => _sorted ??= List.unmodifiable(_txns.values.toList()..sort((a, b) => b.date.compareTo(a.date)));
   List<Bill> get bills => _bills.values.toList()..sort((a, b) => a.due.compareTo(b.due));
   List<Budget> get budgets => _budgets.values.toList();
@@ -89,6 +95,17 @@ class Store extends ChangeNotifier {
   Future<void> _remove(String kind, String id) async {
     notifyListeners();
     await _db?.delete('records', where: 'kind = ? AND id = ?', whereArgs: [kind, id]);
+  }
+
+  Future<void> moveAccount(int from, int to) {
+    final ids = [for (final a in accounts) a.id];
+    ids.insert(to, ids.removeAt(from));
+    return _saveAccountOrder(ids);
+  }
+
+  Future<void> _saveAccountOrder(List<String> ids) {
+    accountOrder = ids;
+    return _put('setting', 'accounts', {'order': ids});
   }
 
   Future<void> saveAccount(Account a) {
@@ -334,6 +351,7 @@ class Store extends ChangeNotifier {
         'categories': {'expense': [for (final c in expenseCategories) c.toJson()], 'income': [for (final c in incomeCategories) c.toJson()]},
         'home': {'order': homeOrder, 'hidden': [...homeHidden], 'accounts': [...balanceAccounts]},
         'theme': themeMode.name,
+        'accountOrder': accountOrder,
       });
 
   Future<int> importBackup(String source) async {
@@ -342,7 +360,7 @@ class Store extends ChangeNotifier {
     final List<Bill> bills;
     final List<Budget> budgets;
     final List<Category> expense, income;
-    final List<String> order, hidden, shown;
+    final List<String> order, hidden, shown, arranged;
     final ThemeMode theme;
     try {
       final j = jsonDecode(source) as Map<String, Object?>;
@@ -360,6 +378,7 @@ class Store extends ChangeNotifier {
       hidden = (home['hidden'] as List).cast<String>().toList();
       shown = (home['accounts'] as List).cast<String>().toList();
       theme = ThemeMode.values.byName(j['theme'] as String);
+      arranged = ((j['accountOrder'] as List?) ?? const []).cast<String>().toList();
     } on FormatException {
       rethrow;
     } catch (_) {
@@ -392,6 +411,7 @@ class Store extends ChangeNotifier {
     await _saveCategories();
     await saveHome(order: order, hidden: hidden.toSet(), accounts: shown.toSet());
     await setTheme(theme);
+    if (arranged.isNotEmpty) await _saveAccountOrder(arranged);
     return added;
   }
 

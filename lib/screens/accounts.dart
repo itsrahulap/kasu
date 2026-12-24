@@ -98,19 +98,27 @@ class AccountsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final txns = store.txns;
+    final accounts = store.accounts;
     void edit([Account? a]) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _AccountForm(a)));
     return Scaffold(
       appBar: AppBar(title: const Text('Accounts'), actions: [IconButton(tooltip: 'New account', onPressed: edit, icon: const Icon(Icons.add))]),
-      body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
-        for (final a in store.accounts)
-          ListTile(
+      body: ReorderableListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        itemCount: accounts.length,
+        onReorderItem: store.moveAccount,
+        itemBuilder: (context, i) {
+          final a = accounts[i];
+          return ListTile(
+            key: ValueKey(a.id),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             leading: IconTile(iconOfAccount(a), colorOfAccount(a), size: 44),
             title: Text(a.numbered),
             subtitle: Text(money(balanceOf(a, txns)), style: TextStyle(color: balanceOf(a, txns) < 0 ? expenseColor(context) : null)),
+            trailing: ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.drag_handle_rounded))),
             onTap: () => showAccountSheet(context, a.id),
-          ),
-      ]),
+          );
+        },
+      ),
     );
   }
 }
