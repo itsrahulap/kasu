@@ -85,7 +85,7 @@ Future<void> showAccountSheet(BuildContext context, String id) => showModalBotto
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: Row(children: [
                     Expanded(child: Text(_billText(status))),
-                    FilledButton(onPressed: () => payCard(sheet, store, a, status), child: const Text('Mark paid')),
+                    FilledButton(onPressed: () => markCardPaid(sheet, store, a, status), child: const Text('Mark paid')),
                   ]),
                 ),
               Padding(padding: const EdgeInsets.fromLTRB(16, 0, 8, 0), child: BalanceHistory(accounts: [a], period: _sheetPeriod)),
@@ -133,7 +133,7 @@ class AccountsScreen extends StatelessWidget {
               if (bill != null) Text(_billText(bill), style: TextStyle(fontSize: 12, color: bill.dueDate.isBefore(dateOnly(DateTime.now())) ? expenseColor(context) : null)),
             ]),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (bill != null) TextButton(onPressed: () => payCard(context, store, a, bill), child: const Text('Mark paid')),
+              if (bill != null) TextButton(onPressed: () => markCardPaid(context, store, a, bill), child: const Text('Mark paid')),
               ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.drag_handle_rounded))),
             ]),
             onTap: () => showAccountSheet(context, a.id),
@@ -218,6 +218,7 @@ class _AccountFormState extends State<_AccountForm> {
       shortName: _short.text.trim(),
       icon: _customIcon ? _icon : null,
       color: _customIcon ? _color : null,
+      paidStatement: widget.account?.paidStatement,
     )));
     if (_saving && mounted) Navigator.pop(context);
   }

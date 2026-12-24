@@ -114,7 +114,7 @@ class _BillsScreenState extends State<BillsScreen> {
         due: status.dueDate,
         icon: Icons.credit_card,
         note: 'from statement',
-        onTap: () => payCard(context, store, card, status),
+        onTap: () => markCardPaid(context, store, card, status),
       ));
     }
     items.sort((a, b) => a.due.compareTo(b.due));

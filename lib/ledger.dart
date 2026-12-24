@@ -57,7 +57,8 @@ CardStatus cardStatus(Account card, Iterable<Txn> txns, DateTime today) {
       .fold(0, (s, t) => s + t.amount);
   final owedAtStatement = -balanceOf(card, txns, upTo: statement) - paidSince;
   final billed = owedAtStatement > 0 ? owedAtStatement : 0;
-  return CardStatus(outstanding, billed, outstanding - billed, statement, due);
+  final marked = card.paidStatement != null && !card.paidStatement!.isBefore(statement);
+  return CardStatus(outstanding, marked ? 0 : billed, outstanding - billed, statement, due);
 }
 
 DateTime nextDue(Bill b) => dayInMonth(b.due.year, b.due.month + b.everyMonths, b.anchorDay);

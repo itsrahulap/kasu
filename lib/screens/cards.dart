@@ -6,21 +6,18 @@ import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'accounts.dart';
-import 'add_txn.dart';
 import 'cash.dart';
 
 final _cardColors = [appColors[10], appColors[13]];
 
 void _openAccounts(BuildContext context) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountsScreen()));
 
-void payCard(BuildContext context, Store store, Account card, CardStatus status) {
-  final banks = store.accountsOf(AccountType.bank);
-  if (banks.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add a bank account first')));
-    return;
-  }
-  final amount = status.billed > 0 ? status.billed : status.outstanding;
-  showAddTxn(context, kind: TxnKind.transfer, accountId: banks.first.id, toAccountId: card.id, amount: amount > 0 ? amount : null);
+Future<void> markCardPaid(BuildContext context, Store store, Account card, CardStatus status) async {
+  final messenger = ScaffoldMessenger.of(context);
+  if (!await trySave(context, () => store.saveAccount(card.paid(status.statementDate)))) return;
+  messenger.showSnackBar(SnackBar(
+      content: Text('${card.label} bill marked paid'),
+      action: SnackBarAction(label: 'Undo', onPressed: () => store.saveAccount(store.account(card.id)!.paid(card.paidStatement)))));
 }
 
 Widget _figure(BuildContext context, String label, String value, {Color? color, bool end = false}) => Column(
@@ -86,7 +83,7 @@ class CardsScreen extends StatelessWidget {
                     Text('Statement on day ${cards[i].statementDay}', style: muted),
                   ]),
                 ),
-                FilledButton(onPressed: () => payCard(context, store, cards[i], statuses[i]), child: const Text('Pay')),
+                if (statuses[i].billed > 0) FilledButton(onPressed: () => markCardPaid(context, store, cards[i], statuses[i]), child: const Text('Mark paid')),
               ]),
             ],
           ),
@@ -133,8 +130,10 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           ]),
         ]),
         const SizedBox(height: 8),
-        FilledButton(onPressed: () => payCard(context, store, card, status), child: const Text('Record bill payment')),
-        const SizedBox(height: 8),
+        if (status.billed > 0) ...[
+          FilledButton(onPressed: () => markCardPaid(context, store, card, status), child: const Text('Mark paid')),
+          const SizedBox(height: 8),
+        ],
         SegmentedButton<bool>(
           segments: const [ButtonSegment(value: false, label: Text('This cycle')), ButtonSegment(value: true, label: Text('Older cycles'))],
           selected: {_older},
